@@ -1,0 +1,97 @@
+{
+  "schema_version": "bd-annotations/1",
+  "producer": {
+    "name": "claude-fable",
+    "kind": "agent",
+    "session": "design-stage-0-fixture"
+  },
+  "manifest_head_sha": "183f168ef9d32a809fed0f8b51002f01bfb2bb77",
+  "annotations": [
+    {
+      "difference_id": "bd1:a1f3c2e491b07d55",
+      "judgment": "adaptation",
+      "confidence": "high",
+      "rationale_md": "Dash threads CEvoDB& evodb through LoadChainstate. The extra parameter exists only on the Dash side because EvoDB is Dash-specific infrastructure; the surrounding signature change mirrors upstream exactly. Different because Dash does something differently, not because Dash lacks something.",
+      "refs": ["src/node/chainstate.cpp:24"]
+    },
+    {
+      "difference_id": "bd1:c9d47a01e6b2f5d3",
+      "judgment": "adaptation",
+      "confidence": "high",
+      "rationale_md": "The CChainState -> Chainstate rename must be propagated into src/evo/deterministicmns.cpp, a file that does not exist upstream. A dash-only hunk in an evo/ file during a rename backport is the expected adaptation shape.",
+      "refs": ["src/evo/deterministicmns.cpp:612"]
+    },
+    {
+      "difference_id": "bd1:5f8a3d10c47be922",
+      "judgment": "adaptation",
+      "confidence": "high",
+      "rationale_md": "Dash's WriteSnapshotBaseBlockhash carries fclose() error handling that upstream added later in bitcoin#29307, which Dash already backported. The divergence is Dash being ahead of this PR's upstream snapshot, not a workaround masking a missing prerequisite.",
+      "refs": ["src/node/utxo_snapshot.cpp:35", "https://github.com/bitcoin/bitcoin/pull/29307"]
+    },
+    {
+      "difference_id": "bd1:2b64e0d95c1a78f3",
+      "judgment": "regression-risk",
+      "confidence": "medium",
+      "severity": "medium",
+      "rationale_md": "ReadSnapshotBaseBlockhash performs 'afile >> base_blockhash' with no deserialization exception handling: a truncated or corrupt base_blockhash file throws out of snapshot init instead of returning std::nullopt. Prior publication-gate review flagged this as MEDIUM. The Dash-side log-message change itself is a benign adaptation; the risk is the shared missing try/catch around the read path.",
+      "refs": ["src/node/utxo_snapshot.cpp:62-77"]
+    },
+    {
+      "difference_id": "bd1:e07c44b19d2a86c1",
+      "judgment": "adaptation",
+      "confidence": "high",
+      "rationale_md": "CompleteChainstateInitialization gains CEvoDB&, LLMQContext&, and CChainstateHelper& parameters on the Dash side. These are Dash-specific subsystems that must be initialized alongside the chainstate; upstream has no equivalent. Signature shape otherwise tracks upstream.",
+      "refs": ["src/node/chainstate.cpp:60-75"]
+    },
+    {
+      "difference_id": "bd1:91ad5b3f07e6c284",
+      "judgment": "regression-risk",
+      "confidence": "high",
+      "severity": "high",
+      "rationale_md": "ActivateSnapshot wires the snapshot chainstate to the node-global EvoDB and chain helper. Snapshot and background chainstates therefore share one EvoDB/chain-helper instance; after a restart past DIP3 activation the rebuilt DIP3 state can be inconsistent between the two chainstates. Prior publication-gate review flagged this as HIGH. Needs either per-chainstate evo state or an explicit invariant argument before this backport lands.",
+      "refs": ["src/validation.cpp:5848-5857", "src/node/chainstate.cpp:60-75", "src/node/chainstate.cpp:249-268"]
+    },
+    {
+      "difference_id": "bd1:6cf120a9be483d57",
+      "judgment": "question",
+      "confidence": "medium",
+      "rationale_md": "Upstream's LoadChainstate calls chainman.DetectSnapshotChainstate(options.mempool) to clean up a fully-validated background chainstate from a prior run; the Dash primary commit does not include this hunk and the supplement does not restore it. Is snapshot-completion detection intentionally deferred to a later milestone, or was the hunk lost in conflict resolution? Needs a human answer before a PASS verdict.",
+      "refs": ["src/node/chainstate.cpp:244-252"]
+    },
+    {
+      "difference_id": "bd1:38e6f7a2d09154cb",
+      "judgment": "regression-risk",
+      "confidence": "high",
+      "severity": "high",
+      "rationale_md": "The supplement runs DashChainstateSetup for the snapshot chainstate using the same evodb/llmq_ctx/chain_helper instances passed to CompleteChainstateInitialization for the active chainstate. This is the init-path half of the shared-EvoDB finding on bd1:91ad5b3f07e6c284: both chainstates mutate one evo state store post-DIP3 restart.",
+      "refs": ["src/node/chainstate.cpp:249-268"]
+    },
+    {
+      "difference_id": "bd1:f45db8016c39a7e2",
+      "judgment": "adaptation",
+      "confidence": "high",
+      "rationale_md": "Test-only wiring: SetupDashTestContext() must run before SetupSnapshot() so the evo/llmq test context mirrors the production init order. Dash-specific test scaffolding with no upstream counterpart.",
+      "refs": ["src/test/validation_chainstatemanager_tests.cpp:410-418"]
+    },
+    {
+      "difference_id": "bd1:1a2c6de8f4507b93",
+      "judgment": "workaround",
+      "confidence": "medium",
+      "severity": "medium",
+      "rationale_md": "Upstream logs the filesystem error via fsbridge::get_filesystem_error_message(e); Dash substitutes e.code().message(). That helper does not exist in Dash yet (it arrived with the boost->std filesystem migration), so the substitution is a manual reimplementation of a missing upstream API — the classic workaround signature. On Windows the raw code().message() can mangle non-ASCII paths, which is exactly what the helper exists to fix.",
+      "refs": ["src/validation.cpp:5889-5891"],
+      "suggested_upstream_prs": [20744]
+    }
+  ],
+  "group_summaries": [
+    {
+      "group_key": "bitcoin#25667",
+      "summary_md": "Core assumeutxo init backport plus a Dash supplement. Two carried-forward gate findings: HIGH shared EvoDB/chain-helper between snapshot and background chainstates (bd1:91ad5b3f07e6c284, bd1:38e6f7a2d09154cb) and MEDIUM missing deser exception handling in ReadSnapshotBaseBlockhash (bd1:2b64e0d95c1a78f3). One open question: dropped DetectSnapshotChainstate call (bd1:6cf120a9be483d57). Remaining differences are clean adaptations."
+    },
+    {
+      "group_key": "bitcoin#26828",
+      "summary_md": "Faithful except one workaround: e.code().message() substitutes for the missing fsbridge::get_filesystem_error_message helper (bd1:1a2c6de8f4507b93). Consider backporting the filesystem-error-message helper first or accepting the divergence explicitly.",
+      "suggested_upstream_prs": [20744]
+    }
+  ]
+}

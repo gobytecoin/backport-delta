@@ -1,0 +1,1608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<!-- NON-PRODUCTION PROTOTYPE (design stage 0). Production renderer hashes its one
+     static script per DESIGN.md §9.2; this prototype uses 'unsafe-inline' only because
+     it is a single self-contained demo file. All data still reaches the DOM via
+     textContent/createElement exclusively. -->
+<title>backport-delta — PastaPastaPasta/dash#50 @ 183f168e (prototype)</title>
+<style>
+:root{
+  --bg:#fff; --fg:#1a1e24; --dim:#5c6570; --line:#d7dce2; --card:#f7f9fb;
+  --add:#e6f4e6; --add-fg:#135c13; --rem:#fbe9e9; --rem-fg:#8a1f1f;
+  --identical:#6b7480; --different:#9a6700; --uponly:#6f42c1; --donly:#0b63b6; --unmapped:#c22;
+  --chipbg:#eef1f4; --mark:#ffd66e; --mark-fg:#4a3800; --focus:#0b63b6;
+  --ai:#7a5cc9; --aibg:#f4f0fc; --amber:#9a6700; --amberbg:#fff6e0;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#14181d; --fg:#e4e9ee; --dim:#98a2ad; --line:#333b44; --card:#1b2027;
+    --add:#15321a; --add-fg:#8fd694; --rem:#3a1a1a; --rem-fg:#f0a0a0;
+    --identical:#8a94a0; --different:#d4a72c; --uponly:#b392f0; --donly:#58a6ff; --unmapped:#f66;
+    --chipbg:#242b33; --mark:#7a5c00; --mark-fg:#ffe9a8; --ai:#b392f0; --aibg:#231d33;
+    --amber:#d4a72c; --amberbg:#332a10; }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} }
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif}
+code,pre,.hunk{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+a{color:var(--donly)}
+.skip{position:absolute;left:-999px;top:0;background:var(--bg);padding:.5em;z-index:99}
+.skip:focus{left:0}
+button{font:inherit;color:inherit;background:var(--chipbg);border:1px solid var(--line);border-radius:6px;padding:2px 9px;cursor:pointer}
+button[aria-pressed="true"]{outline:2px solid var(--focus);outline-offset:-1px;font-weight:600}
+:focus-visible{outline:3px solid var(--focus);outline-offset:1px}
+header.top{padding:10px 16px;border-bottom:1px solid var(--line)}
+header.top h1{font-size:16px;margin:0 0 4px}
+.meta{color:var(--dim);display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+#staleBanner,#errBanner,#inconsistentBanner{display:none;padding:8px 16px;font-weight:600}
+#staleBanner{background:var(--amberbg);color:var(--amber);border-bottom:1px solid var(--amber)}
+#errBanner,#inconsistentBanner{background:var(--rem);color:var(--rem-fg);border-bottom:1px solid var(--rem-fg)}
+.summary{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+.chip{display:inline-flex;gap:5px;align-items:center;border-radius:12px;padding:2px 10px}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.c-identical{color:var(--identical)} .c-different{color:var(--different)}
+.c-upstream-only{color:var(--uponly)} .c-dash-only{color:var(--donly)} .c-unmapped{color:var(--unmapped)}
+.d-identical{background:var(--identical)} .d-different{background:var(--different)}
+.d-upstream-only{background:var(--uponly)} .d-dash-only{background:var(--donly)} .d-unmapped{background:var(--unmapped)}
+.layout{display:grid;grid-template-columns:280px 1fr;min-height:60vh}
+nav.rail{border-right:1px solid var(--line);padding:10px}
+nav.rail h2{font-size:12px;text-transform:uppercase;color:var(--dim);margin:4px 0 8px}
+nav.rail a{display:flex;justify-content:space-between;gap:6px;padding:6px 8px;border-radius:6px;text-decoration:none;color:var(--fg)}
+nav.rail a[aria-current="true"]{background:var(--chipbg);font-weight:600}
+.badge{background:var(--chipbg);border-radius:10px;padding:0 8px;color:var(--dim)}
+main{padding:12px 16px;min-width:0}
+.group{border:1px solid var(--line);border-radius:10px;margin:0 0 18px;overflow:hidden}
+.group>header{background:var(--card);padding:10px 12px;border-bottom:1px solid var(--line)}
+.group h3{margin:0 0 4px;font-size:15px}
+.commits li{margin:2px 0}
+.role{font-size:11px;border:1px solid var(--line);border-radius:8px;padding:0 6px;color:var(--dim)}
+.unverified{color:var(--amber);border-color:var(--amber)}
+.filesec{padding:8px 12px}
+.filesec h4{margin:8px 0 6px;font-size:13px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left}
+.card{border:1px solid var(--line);border-left-width:4px;border-radius:8px;margin:8px 0;background:var(--bg)}
+.card.k-different{border-left-color:var(--different)}
+.card.k-identical{border-left-color:var(--identical)}
+.card.k-upstream-only{border-left-color:var(--uponly);border-left-style:dashed}
+.card.k-dash-only{border-left-color:var(--donly);border-left-style:dashed}
+.card[data-focused="true"]{box-shadow:0 0 0 3px var(--focus)}
+.cardhead{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--card)}
+.cardhead code{cursor:copy}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.col{min-width:0;border-right:1px solid var(--line);overflow-x:auto}
+.col:last-child{border-right:none}
+.col h5{margin:0;padding:3px 8px;font-size:11px;color:var(--dim);background:var(--card);position:sticky;left:0}
+.hunk{white-space:pre;padding:4px 0}
+.ln{display:block;padding:0 8px;min-width:max-content}
+.ln.add{background:var(--add);color:var(--add-fg)}
+.ln.rem{background:var(--rem);color:var(--rem-fg)}
+.ln.ctx{color:var(--dim)}
+.ln mark{background:var(--mark);color:var(--mark-fg);text-decoration:underline;border-radius:2px}
+.empty{color:var(--dim);font-style:italic;padding:12px}
+.annot{border-top:1px dashed var(--ai);background:var(--aibg);padding:6px 10px}
+.annot .who{color:var(--ai);font-weight:600}
+.annot details{margin-top:2px}
+.gsum{border:1px dashed var(--ai);background:var(--aibg);border-radius:8px;margin:8px 12px;padding:8px 10px}
+.strip{background:var(--chipbg);border:1px dashed var(--line);border-radius:8px;margin:8px 0;padding:6px 10px;color:var(--dim);width:100%;text-align:left}
+.statecard{border:1px solid var(--unmapped);border-radius:8px;margin:8px 12px;padding:10px;background:var(--rem)}
+.statecard.amber{border-color:var(--amber);background:var(--amberbg)}
+.statecard h4{margin:0 0 6px}
+pre.cmd{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px;overflow-x:auto;margin:4px 0}
+.provenance summary{cursor:pointer;color:var(--dim)}
+footer{border-top:1px solid var(--line);color:var(--dim);padding:10px 16px;font-size:12px;display:flex;gap:16px;flex-wrap:wrap}
+#help{position:fixed;inset:10% 20%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:16px;z-index:20;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+#help[hidden]{display:none}
+#help table{border-collapse:collapse}
+#help td{padding:2px 10px;border-bottom:1px solid var(--line)}
+.demo{border-top:2px dashed var(--unmapped);margin-top:24px;padding-top:8px}
+.demo>p{color:var(--dim)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (max-width:1199px){
+  .layout{grid-template-columns:1fr}
+  nav.rail{border-right:none;border-bottom:1px solid var(--line);display:flex;gap:4px;overflow-x:auto}
+  nav.rail h2{display:none}
+  nav.rail a{white-space:nowrap}
+}
+@media (max-width:759px){
+  .cols{grid-template-columns:1fr}
+  .col{border-right:none;border-bottom:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to report</a>
+
+<div id="staleBanner" role="alert">⚠ This report is for head <code>183f168e…</code>; the PR head is now <code>ffff0000…</code> (simulated). Reports are immutable — open the newer report from the index.</div>
+<div id="errBanner" role="alert"></div>
+<div id="inconsistentBanner" role="alert">✖ Manifest inconsistent: rendered counts do not match manifest counts (M1). This report should not be trusted.</div>
+
+<header class="top">
+  <h1 id="title">backport-delta report</h1>
+  <div class="meta" id="metaRow"></div>
+</header>
+
+<div class="summary" role="toolbar" aria-label="Filters and view toggles" id="summaryBar"></div>
+
+<div class="layout">
+  <nav class="rail" aria-label="Commits" id="rail"><h2>Commits</h2></nav>
+  <main id="main" tabindex="-1"></main>
+</div>
+
+<footer id="foot"></footer>
+
+<div id="help" hidden role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
+  <h2>Keyboard shortcuts</h2>
+  <table>
+    <tr><td><code>j</code>/<code>k</code></td><td>next / previous visible difference</td></tr>
+    <tr><td><code>[</code>/<code>]</code></td><td>previous / next group</td></tr>
+    <tr><td><code>d</code></td><td>delta-only (collapse identical)</td></tr>
+    <tr><td><code>r</code></td><td>raw mode (no normalization display)</td></tr>
+    <tr><td><code>c</code></td><td>full context lines</td></tr>
+    <tr><td><code>a</code></td><td>AI annotation overlay</td></tr>
+    <tr><td><code>1</code>–<code>5</code></td><td>class filters</td></tr>
+    <tr><td><code>p</code></td><td>provenance of focused card</td></tr>
+    <tr><td><code>y</code></td><td>copy focused difference ID</td></tr>
+    <tr><td><code>?</code> / <code>Esc</code></td><td>this help / close</td></tr>
+  </table>
+  <p><button id="helpClose">Close</button></p>
+</div>
+<div class="vh" aria-live="polite" id="live"></div>
+
+<script type="application/json" id="bd-manifest">{
+ "schema_version": "bd-manifest/1",
+ "run": {
+  "state": "ok",
+  "generated_at": "2026-07-12T00:00:00Z"
+ },
+ "source": {
+  "repo": "PastaPastaPasta/dash",
+  "pr": 50,
+  "head_sha": "183f168ef9d32a809fed0f8b51002f01bfb2bb77",
+  "base_branch": "develop",
+  "base_sha": "13b9071880b",
+  "base_sha_status": "abbreviated-as-recorded"
+ },
+ "generator": {
+  "version": "fixture/design-stage-0",
+  "fixture_note": "Hand-built design fixture from verified PR #50 facts (memory: backport-delta-fixture-pr50-facts). Difference IDs are hand-assigned placeholders in the production format; upstream merge SHAs were not verifiable offline and are recorded unresolved-but-expected (merge_sha null, verified false) with the exact resolution command. Production manifests never set fixture_note."
+ },
+ "matcher": {
+  "params_version": "fixture-1",
+  "score_threshold": "3/10",
+  "token_map_version": "fixture-1",
+  "token_map": [
+   {
+    "from": "bitcoind",
+    "to": "dashd"
+   },
+   {
+    "from": "BITCOIND",
+    "to": "DASHD"
+   },
+   {
+    "from": "Bitcoin Core",
+    "to": "Dash Core"
+   },
+   {
+    "from": "CChainState",
+    "to": "Chainstate",
+    "applies_from_group": "bitcoin#25667"
+   }
+  ],
+  "path_map_version": "fixture-1",
+  "path_map": []
+ },
+ "groups": [
+  {
+   "key": "bitcoin#25308",
+   "state": "ok",
+   "upstream_pr": 25308,
+   "upstream_title": "refactor: Reduce number of LoadChainstate parameters and return values",
+   "upstream": {
+    "merge_sha": null,
+    "merge_parent1": null,
+    "resolution_method": "merge-log-grep",
+    "resolution_command": "git log --merges --first-parent --grep='^Merge bitcoin/bitcoin#25308\\b' --grep='^Merge #25308\\b' --format=%H master",
+    "verified": false
+   },
+   "commits": [
+    {
+     "sha": "ed8e2def7c9",
+     "role": "primary",
+     "subject": "Merge bitcoin/bitcoin#25308: refactor: Reduce number of LoadChainstate parameters and return values"
+    }
+   ],
+   "files": [
+    {
+     "upstream_path": "src/node/chainstate.cpp",
+     "dash_path": "src/node/chainstate.cpp",
+     "state": "ok"
+    },
+    {
+     "upstream_path": "src/node/chainstate.h",
+     "dash_path": "src/node/chainstate.h",
+     "state": "ok"
+    },
+    {
+     "upstream_path": "src/init.cpp",
+     "dash_path": "src/init.cpp",
+     "state": "ok"
+    }
+   ],
+   "differences": [
+    {
+     "id": "bd1:a1f3c2e491b07d55",
+     "class": "different",
+     "role": "primary",
+     "upstream_path": "src/node/chainstate.cpp",
+     "dash_path": "src/node/chainstate.cpp",
+     "ordering": "in-order",
+     "score": "7/10",
+     "upstream_hunk": {
+      "header": "@@ -21,9 +21,8 @@",
+      "removed_raw": [
+       "std::optional<ChainstateLoadingError> LoadChainstate(bool fReset,",
+       "                                                     ChainstateManager& chainman,",
+       "                                                     CTxMemPool* mempool,"
+      ],
+      "added_raw": [
+       "ChainstateLoadResult LoadChainstate(ChainstateManager& chainman,",
+       "                                    const CacheSizes& cache_sizes,",
+       "                                    const ChainstateLoadOptions& options)"
+      ],
+      "context_before": [
+       "namespace node {"
+      ],
+      "context_after": [
+       "{"
+      ]
+     },
+     "dash_hunk": {
+      "header": "@@ -24,10 +24,9 @@",
+      "removed_raw": [
+       "std::optional<ChainstateLoadingError> LoadChainstate(bool fReset,",
+       "                                                     ChainstateManager& chainman,",
+       "                                                     CEvoDB& evodb,",
+       "                                                     CTxMemPool* mempool,"
+      ],
+      "added_raw": [
+       "ChainstateLoadResult LoadChainstate(ChainstateManager& chainman,",
+       "                                    CEvoDB& evodb,",
+       "                                    const CacheSizes& cache_sizes,",
+       "                                    const ChainstateLoadOptions& options)"
+      ],
+      "context_before": [
+       "namespace node {"
+      ],
+      "context_after": [
+       "{"
+      ]
+     },
+     "provenance": {
+      "upstream_command": "M=$(git log --merges --first-parent --grep='^Merge bitcoin/bitcoin#25308\\b' --format=%H master); git diff-tree -r -M --no-color --unified=3 -p $M^1 $M -- src/node/chainstate.cpp",
+      "dash_command": "git diff-tree -r -M --no-color --unified=3 -p ed8e2def7c9^ ed8e2def7c9 -- src/node/chainstate.cpp"
+     }
+    },
+    {
+     "id": "bd1:4be2909cd11a3f08",
+     "class": "identical",
+     "role": "primary",
+     "upstream_path": "src/node/chainstate.h",
+     "dash_path": "src/node/chainstate.h",
+     "ordering": "in-order",
+     "raw_equal": true,
+     "score": "10/10",
+     "upstream_hunk": {
+      "header": "@@ -14,6 +14,7 @@",
+      "removed_raw": [],
+      "added_raw": [
+       "enum class ChainstateLoadStatus {",
+       "    SUCCESS,",
+       "    FAILURE,",
+       "};"
+      ],
+      "context_before": [
+       "namespace node {"
+      ],
+      "context_after": [
+       "struct ChainstateLoadOptions {"
+      ]
+     },
+     "dash_hunk": {
+      "header": "@@ -16,6 +16,7 @@",
+      "removed_raw": [],
+      "added_raw": [
+       "enum class ChainstateLoadStatus {",
+       "    SUCCESS,",
+       "    FAILURE,",
+       "};"
+      ],
+      "context_before": [
+       "namespace node {"
+      ],
+      "context_after": [
+       "struct ChainstateLoadOptions {"
+      ]
+     },
+     "provenance": {
+      "upstream_command": "M=$(git log --merges --first-parent --grep='^Merge bitcoin/bitcoin#25308\\b' --format=%H master); git diff-tree -r -M --no-color --unified=3 -p $M^1 $M -- src/node/chainstate.h",
+      "dash_command": "git diff-tree -r -M --no-color --unified=3 -p ed8e2def7c9^ ed8e2def7c9 -- src/node/chainstate.h"
+     }
+    },
+    {
+     "id": "bd1:77c01de2b5aa9e14",
+     "class": "identical",
+     "role": "primary",
+     "upstream_path": "src/init.cpp",
+     "dash_path": "src/init.cpp",
+     "ordering": "in-order",
+     "raw_equal": false,
+     "score": "9/10",
+     "upstream_hunk": {
+      "header": "@@ -1438,7 +1438,7 @@",
+      "removed_raw": [
+       "        return InitError(strprintf(_(\"Error loading chainstate: %s. Please restart bitcoind.\"), error));"
+      ],
+      "added_raw": [
+       "        return InitError(strprintf(_(\"Error loading chainstate: %s. Please restart %s.\"), error, PACKAGE_NAME));"
+      ],
+      "removed_norm": [
+       "        return InitError(strprintf(_(\"Error loading chainstate: %s. Please restart dashd.\"), error));"
+      ],
+      "context_before": [
+       "    if (!chainstate_result) {"
+      ],
+      "context_after": [
+       "    }"
+      ]
+     },
+     "dash_hunk": {
+      "header": "@@ -2071,7 +2071,7 @@",
+      "removed_raw": [
+       "        return InitError(strprintf(_(\"Error loading chainstate: %s. Please restart dashd.\"), error));"
+      ],
+      "added_raw": [
+       "        return InitError(strprintf(_(\"Error loading chainstate: %s. Please restart %s.\"), error, PACKAGE_NAME));"
+      ],
+      "context_before": [
+       "    if (!chainstate_result) {"
+      ],
+      "context_after": [
+       "    }"
+      ]
+     },
+     "provenance": {
+      "upstream_command": "M=$(git log --merges --first-parent --grep='^Merge bitcoin/bitcoin#25308\\b' --format=%H master); git diff-tree -r -M --no-color --unified=3 -p $M^1 $M -- src/init.cpp",
+      "dash_command": "git diff-tree -r -M --no-color --unified=3 -p ed8e2def7c9^ ed8e2def7c9 -- src/init.cpp"
+     }
+    }
+   ],
+   "counts": {
+    "identical": 2,
+    "different": 1,
+    "upstream_only": 0,
+    "dash_only": 0,
+    "unmapped": 0
+   }
+  },
+  {
+   "key": "bitcoin#24513",
+   "state": "ok",
+   "upstream_pr": 24513,
+   "upstream_title": "refactor: rename CChainState -> Chainstate",
+   "upstream": {
+    "merge_sha": null,
+    "merge_parent1": null,
+    "resolution_method": "merge-log-grep",
+    "resolution_command": "git log --merges --first-parent --grep='^Merge bitcoin/bitcoin#24513\\b' --grep='^Merge #24513\\b' --format=%H master",
+    "verified": false
+   },
+   "commits": [
+    {
+     "sha": "e81ace2c3d2",
+     "role": "primary",
+     "subject": "Merge bitcoin/bitcoin#24513: CChainState -> Chainstate"
+    }
+   ],
+   "files": [
+    {
+     "upstream_path": "src/validation.cpp",
+     "dash_path": "src/validation.cpp",
+     "state": "ok"
+    },
+    {
+     "upstream_path": null,
+     "dash_path": "src/evo/deterministicmns.cpp",
+     "state": "ok"
+    }
+   ],
+   "differences": [
+    {
+     "id": "bd1:0e5512fa8cd0347b",
+     "class": "identical",
+     "role": "primary",
+     "upstream_path": "src/validation.cpp",
+     "dash_path": "src/validation.cpp",
+     "ordering": "in-order",
+     "raw_equal": false,
+     "score": "9/10",
+     "upstream_hunk": {
+      "header": "@@ -1522,7 +1522,7 @@",
+      "removed_raw": [
+       "bool CChainState::IsInitialBlockDownload() const \t"
+      ],
+      "added_raw": [
+       "bool Chainstate::IsInitialBlockDownload() const"
+      ],
+      "removed_norm": [
+       "bool CChainState::IsInitialBlockDownload() const"
+      ],
+      "context_before": [
+       "}"
+      ],
+      "context_after": [
+       "{"
+      ]
+     },
+     "dash_hunk": {
+      "header": "@@ -1789,7 +1789,7 @@",
+      "removed_raw": [
+       "bool CChainState::IsInitialBlockDownload() const"
+      ],
+      "added_raw": [
+       "bool Chainstate::IsInitialBlockDownload() const"
+      ],
+      "context_before": [
+       "}"
+      ],
+      "context_after": [
+       "{"
+      ]
+     },
+     "provenance": {
+      "upstream_command": "M=$(git log --merges --first-parent --grep='^Merge bitcoin/bitcoin#24513\\b' --format=%H master); git diff-tree -r -M --no-color --unified=3 -p $M^1 $M -- src/validation.cpp",
+      "dash_command": "git diff-tree -r -M --no-color --unified=3 -p e81ace2c3d2^ e81ace2c3d2 -- src/validation.cpp"
+     }
+    },
+    {
+     "id": "bd1:c9d47a01e6b2f5d3",
+     "class": "dash-only",
+     "role": "primary",
+     "upstream_path": null,
+     "dash_path": "src/evo/deterministicmns.cpp",
+     "dash_hunk": {
+      "header": "@@ -612,7 +612,7 @@",
+      "removed_raw": [
+       "bool CDeterministicMNManager::MigrateDBIfNeeded(CChainState& chainstate)"
+      ],
+      "added_raw": [
+       "bool CDeterministicMNManager::MigrateDBIfNeeded(Chainstate& chainstate)"
+      ],
+      "context_before": [
+       "// migration to evo db"
+      ],
+      "context_after": [
+       "{"
+      ]
+     },
+     "provenance": {
+      "dash_command": "git diff-tree -r -M --no-color --unified=3 -p e81ace2c3d2^ e81ace2c3d2 -- src/evo/deterministicmns.cpp"
+     }
+    }
+   ],
+   "counts": {
+    "identical": 1,
+    "different": 0,
+    "upstream_only": 0,
+    "dash_only": 1,
+    "unmapped": 0
+   }
+  },
+  {
+   "key": "bitcoin#25667",
+   "state": "ok",
+   "upstream_pr": 25667,
+   "upstream_title": "assumeutxo: snapshot initialization",
+   "upstream": {
+    "merge_sha": null,
+    "merge_parent1": null,
+    "resolution_method": "merge-log-grep",
+    "resolution_command": "git log --merges --first-parent --grep='^Merge bitcoin/bitcoin#25667\\b' --grep='^Merge #25667\\b' --format=%H master",
+    "verified": false
+   },
+   "commits": [
+    {
+     "sha": "19c3ee07885",
+     "role": "primary",
+     "subject": "Merge bitcoin/bitcoin#25667: assumeutxo: snapshot initialization"
+    },
+    {
+     "sha": "ea68d3b2ed0",
+     "role": "supplement",
+     "subject": "backport: adapt Dash chainstate init and tests for bitcoin#25667"
+    }
+   ],
+   "files": [
+    {
+     "upstream_path": "src/node/utxo_snapshot.cpp",
+     "dash_path": "src/node/utxo_snapshot.cpp",
+     "state": "ok"
+    },
+    {
+     "upstream_path": "src/node/chainstate.cpp",
+     "dash_path": "src/node/chainstate.cpp",
+     "state": "ok"
+    },
+    {
+     "upstream_path": "src/validation.cpp",
+     "dash_path": "src/validation.cpp",
+     "state": "ok"
+    },
+    {
+     "upstream_path": "src/test/validation_chainstatemanager_tests.cpp",
+     "dash_path": "src/test/validation_chainstatemanager_tests.cpp",
+     "state": "ok"
+    }
+   ],
+   "differences": [
+    {
+     "id": "bd1:5f8a3d10c47be922",
+     "class": "different",
+     "role": "primary",
+     "upstream_path": "src/node/utxo_snapshot.cpp",
+     "dash_path": "src/node/utxo_snapshot.cpp",
+     "ordering": "in-order",
+     "score": "6/10",
+     "upstream_hunk": {
+      "header": "@@ -33,10 +33,14 @@",
+      "removed_raw": [],
+      "added_raw": [
+       "bool WriteSnapshotBaseBlockhash(Chainstate& snapshot_chainstate)",
+       "{",
+       "    AssertLockHeld(::cs_main);",
+       "    assert(snapshot_chainstate.m_from_snapshot_blockhash);",
+       "    AutoFile afile{fsbridge::fopen(write_to, \"wb\")};",
+       "    afile << *snapshot_chainstate.m_from_snapshot_blockhash;",
+       "    return true;",
+       "}"
+      ],
+      "context_before": [
+       "namespace node {"
+      ],
+      "context_after": [
+       ""
+      ]
+     },
+     "dash_hunk": {
+      "header": "@@ -35,10 +35,19 @@",
+      "removed_raw": [],
+      "added_raw": [
+       "bool WriteSnapshotBaseBlockhash(Chainstate& snapshot_chainstate)",
+       "{",
+       "    AssertLockHeld(::cs_main);",
+       "    assert(snapshot_chainstate.m_from_snapshot_blockhash);",
+       "    AutoFile afile{fsbridge::fopen(write_to, \"wb\")};",
+       "    afile << *snapshot_chainstate.m_from_snapshot_blockhash;",
+       "    if (afile.fclose() != 0) {",
+       "        LogPrintf(\"[snapshot] failed to close base blockhash file %s: %s\\n\",",
+       "                  fs::PathToString(write_to), SysErrorString(errno));",
+       "        return false;",
+       "    }",
+       "    return true;",
+       "}"
+      ],
+      "context_before": [
+       "namespace node {"
+      ],
+      "context_after": [
+       ""
+      ]
+     },
+     "provenance": {
+      "upstream_command": "M=$(git log --merges --first-parent --grep='^Merge bitcoin/bitcoin#25667\\b' --format=%H master); git diff-tree -r -M --no-color --unified=3 -p $M^1 $M -- src/node/utxo_snapshot.cpp",
+      "dash_command": "git diff-tree -r -M --no-color --unified=3 -p 19c3ee07885^ 19c3ee07885 -- src/node/utxo_snapshot.cpp"
+     }
+    },
+    {
+     "id": "bd1:2b64e0d95c1a78f3",
+     "class": "different",
+     "role": "primary",
+     "upstream_path": "src/node/utxo_snapshot.cpp",
+     "dash_path": "src/node/utxo_snapshot.cpp",
+     "ordering": "in-order",
+     "score": "7/10",
+     "upstream_hunk": {
+      "header": "@@ -55,12 +59,14 @@",
+      "removed_raw": [],
+      "added_raw": [
+       "std::optional<uint256> ReadSnapshotBaseBlockhash(fs::path chaindir)",
+       "{",
+       "    if (!fs::exists(chaindir)) {",
+       "        LogPrintf(\"[snapshot] cannot read base blockhash: no chainstate dir\\n\");",
+       "        return std::nullopt;",
+       "    }",
+       "    AutoFile afile{fsbridge::fopen(read_from, \"rb\")};",
+       "    afile >> base_blockhash;",
+       "    return base_blockhash;",
+       "}"
+      ],
+      "context_before": [
+       ""
+      ],
+      "context_after": [
+       "} // namespace node"
+      ]
+     },
+     "dash_hunk": {
+      "header": "@@ -62,12 +71,14 @@",
+      "removed_raw": [],
+      "added_raw": [
+       "std::optional<uint256> ReadSnapshotBaseBlockhash(fs::path chaindir)",
+       "{",
+       "    if (!fs::exists(chaindir)) {",
+       "        LogPrintf(\"[snapshot] cannot read base blockhash: no chainstate dir at %s\\n\", fs::PathToString(chaindir));",
+       "        return std::nullopt;",
+       "    }",
+       "    AutoFile afile{fsbridge::fopen(read_from, \"rb\")};",
+       "    afile >> base_blockhash;",
+       "    return base_blockhash;",
+       "}"
+      ],
+      "context_before": [
+       ""
+      ],
+      "context_after": [
+       "} // namespace node"
+      ]
+     },
+     "provenance": {
+      "upstream_command": "M=$(git log --merges --first-parent --grep='^Merge bitcoin/bitcoin#25667\\b' --format=%H master); git diff-tree -r -M --no-color --unified=3 -p $M^1 $M -- src/node/utxo_snapshot.cpp",
+      "dash_command": "git diff-tree -r -M --no-color --unified=3 -p 19c3ee07885^ 19c3ee07885 -- src/node/utxo_snapshot.cpp"
+     }
+    },
+    {
+     "id": "bd1:e07c44b19d2a86c1",
+     "class": "different",
+     "role": "primary",
+     "upstream_path": "src/node/chainstate.cpp",
+     "dash_path": "src/node/chainstate.cpp",
+     "ordering": "in-order",
+     "score": "5/10",
+     "upstream_hunk": {
+      "header": "@@ -58,8 +58,9 @@",
+      "removed_raw": [
+       "static ChainstateLoadResult CompleteChainstateInitialization(",
+       "    ChainstateManager& chainman,",
+       "    const ChainstateLoadOptions& options)"
+      ],
+      "added_raw": [
+       "static ChainstateLoadResult CompleteChainstateInitialization(",
+       "    ChainstateManager& chainman,",
+       "    const CacheSizes& cache_sizes,",
+       "    const ChainstateLoadOptions& options)"
+      ],
+      "context_before": [
+       "namespace node {"
+      ],
+      "context_after": [
+       "{"
+      ]
+     },
+     "dash_hunk": {
+      "header": "@@ -60,8 +60,13 @@",
+      "removed_raw": [
+       "static ChainstateLoadResult CompleteChainstateInitialization(",
+       "    ChainstateManager& chainman,",
+       "    const ChainstateLoadOptions& options)"
+      ],
+      "added_raw": [
+       "static ChainstateLoadResult CompleteChainstateInitialization(",
+       "    ChainstateManager& chainman,",
+       "    CEvoDB& evodb,",
+       "    LLMQContext& llmq_ctx,",
+       "    CChainstateHelper& chain_helper,",
+       "    const CacheSizes& cache_sizes,",
+       "    const ChainstateLoadOptions& options)"
+      ],
+      "context_before": [
+       "namespace node {"
+      ],
+      "context_after": [
+       "{"
+      ]
+     },
+     "provenance": {
+      "upstream_command": "M=$(git log --merges --first-parent --grep='^Merge bitcoin/bitcoin#25667\\b' --format=%H master); git diff-tree -r -M --no-color --unified=3 -p $M^1 $M -- src/node/chainstate.cpp",
+      "dash_command": "git diff-tree -r -M --no-color --unified=3 -p 19c3ee07885^ 19c3ee07885 -- src/node/chainstate.cpp"
+     }
+    },
+    {
+     "id": "bd1:91ad5b3f07e6c284",
+     "class": "dash-only",
+     "role": "primary",
+     "upstream_path": null,
+     "dash_path": "src/validation.cpp",
+     "dash_hunk": {
+      "header": "@@ -5848,6 +5848,10 @@",
+      "removed_raw": [],
+      "added_raw": [
+       "    // Dash: the snapshot chainstate reuses the node-global EvoDB and",
+       "    // chain helper; DIP3 state must be rebuilt before activation.",
+       "    if (!DashChainstateSetup(chainman, *snapshot_chainstate)) {",
+       "        return false;",
+       "    }"
+      ],
+      "context_before": [
+       "bool ChainstateManager::ActivateSnapshot("
+      ],
+      "context_after": [
+       "    const uint256& base_blockhash = *snapshot_chainstate->m_from_snapshot_blockhash;"
+      ]
+     },
+     "provenance": {
+      "dash_command": "git diff-tree -r -M --no-color --unified=3 -p 19c3ee07885^ 19c3ee07885 -- src/validation.cpp"
+     }
+    },
+    {
+     "id": "bd1:6cf120a9be483d57",
+     "class": "upstream-only",
+     "role": "primary",
+     "upstream_path": "src/node/chainstate.cpp",
+     "dash_path": "src/node/chainstate.cpp",
+     "upstream_hunk": {
+      "header": "@@ -244,6 +249,9 @@",
+      "removed_raw": [],
+      "added_raw": [
+       "    // If a snapshot chainstate was fully validated by a background chainstate during",
+       "    // the last run, detect it here and clean up the now-unneeded background chainstate.",
+       "    chainman.DetectSnapshotChainstate(options.mempool);"
+      ],
+      "context_before": [
+       "    }"
+      ],
+      "context_after": [
+       "    return CompleteChainstateInitialization(chainman, cache_sizes, options);"
+      ]
+     },
+     "provenance": {
+      "upstream_command": "M=$(git log --merges --first-parent --grep='^Merge bitcoin/bitcoin#25667\\b' --format=%H master); git diff-tree -r -M --no-color --unified=3 -p $M^1 $M -- src/node/chainstate.cpp",
+      "dash_command": "git diff-tree -r -M --no-color --unified=3 -p 19c3ee07885^ 19c3ee07885 -- src/node/chainstate.cpp"
+     }
+    },
+    {
+     "id": "bd1:d3907cc51ab24e6f",
+     "class": "identical",
+     "role": "primary",
+     "upstream_path": "src/test/validation_chainstatemanager_tests.cpp",
+     "dash_path": "src/test/validation_chainstatemanager_tests.cpp",
+     "ordering": "in-order",
+     "raw_equal": true,
+     "score": "10/10",
+     "upstream_hunk": {
+      "header": "@@ -381,6 +381,12 @@",
+      "removed_raw": [],
+      "added_raw": [
+       "BOOST_FIXTURE_TEST_CASE(chainstatemanager_snapshot_init, SnapshotTestSetup)",
+       "{",
+       "    ChainstateManager& chainman = *Assert(m_node.chainman);",
+       "    this->SetupSnapshot();",
+       "}"
+      ],
+      "context_before": [
+       "//! Test loading a snapshot at init."
+      ],
+      "context_after": [
+       ""
+      ]
+     },
+     "dash_hunk": {
+      "header": "@@ -402,6 +402,12 @@",
+      "removed_raw": [],
+      "added_raw": [
+       "BOOST_FIXTURE_TEST_CASE(chainstatemanager_snapshot_init, SnapshotTestSetup)",
+       "{",
+       "    ChainstateManager& chainman = *Assert(m_node.chainman);",
+       "    this->SetupSnapshot();",
+       "}"
+      ],
+      "context_before": [
+       "//! Test loading a snapshot at init."
+      ],
+      "context_after": [
+       ""
+      ]
+     },
+     "provenance": {
+      "upstream_command": "M=$(git log --merges --first-parent --grep='^Merge bitcoin/bitcoin#25667\\b' --format=%H master); git diff-tree -r -M --no-color --unified=3 -p $M^1 $M -- src/test/validation_chainstatemanager_tests.cpp",
+      "dash_command": "git diff-tree -r -M --no-color --unified=3 -p 19c3ee07885^ 19c3ee07885 -- src/test/validation_chainstatemanager_tests.cpp"
+     }
+    },
+    {
+     "id": "bd1:38e6f7a2d09154cb",
+     "class": "dash-only",
+     "role": "supplement",
+     "upstream_path": null,
+     "dash_path": "src/node/chainstate.cpp",
+     "dash_hunk": {
+      "header": "@@ -249,6 +254,11 @@",
+      "removed_raw": [],
+      "added_raw": [
+       "    // Dash: snapshot chainstates must run the DIP3/LLMQ setup that",
+       "    // upstream performs only for the active chainstate.",
+       "    if (chainman.SnapshotBlockhash()) {",
+       "        if (!DashChainstateSetup(chainman, evodb, llmq_ctx, chain_helper)) {",
+       "            return {ChainstateLoadStatus::FAILURE, _(\"Failed to initialize Dash state for snapshot chainstate\")};",
+       "        }",
+       "    }"
+      ],
+      "context_before": [
+       "    }"
+      ],
+      "context_after": [
+       "    return CompleteChainstateInitialization(chainman, evodb, llmq_ctx, chain_helper, cache_sizes, options);"
+      ]
+     },
+     "provenance": {
+      "dash_command": "git diff-tree -r -M --no-color --unified=3 -p ea68d3b2ed0^ ea68d3b2ed0 -- src/node/chainstate.cpp"
+     }
+    },
+    {
+     "id": "bd1:f45db8016c39a7e2",
+     "class": "dash-only",
+     "role": "supplement",
+     "upstream_path": null,
+     "dash_path": "src/test/validation_chainstatemanager_tests.cpp",
+     "dash_hunk": {
+      "header": "@@ -410,6 +416,9 @@",
+      "removed_raw": [],
+      "added_raw": [
+       "    // Dash: snapshot test setup needs the evo/llmq test context wired",
+       "    // before SetupSnapshot(), mirroring init order in chainstate.cpp.",
+       "    this->SetupDashTestContext();"
+      ],
+      "context_before": [
+       "    ChainstateManager& chainman = *Assert(m_node.chainman);"
+      ],
+      "context_after": [
+       "    this->SetupSnapshot();"
+      ]
+     },
+     "provenance": {
+      "dash_command": "git diff-tree -r -M --no-color --unified=3 -p ea68d3b2ed0^ ea68d3b2ed0 -- src/test/validation_chainstatemanager_tests.cpp"
+     }
+    }
+   ],
+   "counts": {
+    "identical": 1,
+    "different": 3,
+    "upstream_only": 1,
+    "dash_only": 3,
+    "unmapped": 0
+   }
+  },
+  {
+   "key": "bitcoin#26828",
+   "state": "ok",
+   "upstream_pr": 26828,
+   "upstream_title": "assumeutxo: catch and log fs::remove error instead of two exist checks",
+   "upstream": {
+    "merge_sha": null,
+    "merge_parent1": null,
+    "resolution_method": "merge-log-grep",
+    "resolution_command": "git log --merges --first-parent --grep='^Merge bitcoin/bitcoin#26828\\b' --grep='^Merge #26828\\b' --format=%H master",
+    "verified": false
+   },
+   "commits": [
+    {
+     "sha": "183f168ef9d",
+     "role": "primary",
+     "subject": "Merge bitcoin/bitcoin#26828: assumeutxo: catch and log fs::remove error instead of two exist checks"
+    }
+   ],
+   "files": [
+    {
+     "upstream_path": "src/validation.cpp",
+     "dash_path": "src/validation.cpp",
+     "state": "ok"
+    }
+   ],
+   "differences": [
+    {
+     "id": "bd1:83b90fe4a61d25c7",
+     "class": "identical",
+     "role": "primary",
+     "upstream_path": "src/validation.cpp",
+     "dash_path": "src/validation.cpp",
+     "ordering": "in-order",
+     "raw_equal": true,
+     "score": "10/10",
+     "upstream_hunk": {
+      "header": "@@ -5560,10 +5560,9 @@",
+      "removed_raw": [
+       "    if (fs::exists(base_blockhash_path)) {",
+       "        const bool removed = fs::remove(base_blockhash_path);",
+       "        if (!removed) {"
+      ],
+      "added_raw": [
+       "    try {",
+       "        bool existed = fs::remove(base_blockhash_path);",
+       "        if (!existed) {"
+      ],
+      "context_before": [
+       "    const fs::path base_blockhash_path = db_path / node::SNAPSHOT_BLOCKHASH_FILENAME;"
+      ],
+      "context_after": [
+       "            LogPrintf(\"[snapshot] snapshot chainstate dir being removed lacks %s file\\n\","
+      ]
+     },
+     "dash_hunk": {
+      "header": "@@ -5872,10 +5872,9 @@",
+      "removed_raw": [
+       "    if (fs::exists(base_blockhash_path)) {",
+       "        const bool removed = fs::remove(base_blockhash_path);",
+       "        if (!removed) {"
+      ],
+      "added_raw": [
+       "    try {",
+       "        bool existed = fs::remove(base_blockhash_path);",
+       "        if (!existed) {"
+      ],
+      "context_before": [
+       "    const fs::path base_blockhash_path = db_path / node::SNAPSHOT_BLOCKHASH_FILENAME;"
+      ],
+      "context_after": [
+       "            LogPrintf(\"[snapshot] snapshot chainstate dir being removed lacks %s file\\n\","
+      ]
+     },
+     "provenance": {
+      "upstream_command": "M=$(git log --merges --first-parent --grep='^Merge bitcoin/bitcoin#26828\\b' --format=%H master); git diff-tree -r -M --no-color --unified=3 -p $M^1 $M -- src/validation.cpp",
+      "dash_command": "git diff-tree -r -M --no-color --unified=3 -p 183f168ef9d^ 183f168ef9d -- src/validation.cpp"
+     }
+    },
+    {
+     "id": "bd1:1a2c6de8f4507b93",
+     "class": "different",
+     "role": "primary",
+     "upstream_path": "src/validation.cpp",
+     "dash_path": "src/validation.cpp",
+     "ordering": "in-order",
+     "score": "8/10",
+     "upstream_hunk": {
+      "header": "@@ -5578,7 +5577,8 @@",
+      "removed_raw": [
+       "    } catch (const fs::filesystem_error& e) {"
+      ],
+      "added_raw": [
+       "    } catch (const fs::filesystem_error& e) {",
+       "        LogPrintf(\"[snapshot] failed to remove file %s: %s\\n\","
+      ],
+      "context_before": [
+       "        }"
+      ],
+      "context_after": [
+       "                  fs::PathToString(base_blockhash_path), fsbridge::get_filesystem_error_message(e));"
+      ]
+     },
+     "dash_hunk": {
+      "header": "@@ -5890,7 +5889,8 @@",
+      "removed_raw": [
+       "    } catch (const fs::filesystem_error& e) {"
+      ],
+      "added_raw": [
+       "    } catch (const fs::filesystem_error& e) {",
+       "        LogPrintf(\"[snapshot] failed to remove file %s: %s\\n\","
+      ],
+      "context_before": [
+       "        }"
+      ],
+      "context_after": [
+       "                  fs::PathToString(base_blockhash_path), e.code().message());"
+      ]
+     },
+     "provenance": {
+      "upstream_command": "M=$(git log --merges --first-parent --grep='^Merge bitcoin/bitcoin#26828\\b' --format=%H master); git diff-tree -r -M --no-color --unified=3 -p $M^1 $M -- src/validation.cpp",
+      "dash_command": "git diff-tree -r -M --no-color --unified=3 -p 183f168ef9d^ 183f168ef9d -- src/validation.cpp"
+     }
+    }
+   ],
+   "counts": {
+    "identical": 1,
+    "different": 1,
+    "upstream_only": 0,
+    "dash_only": 0,
+    "unmapped": 0
+   }
+  }
+ ],
+ "summary": {
+  "groups_total": 4,
+  "groups_ok": 4,
+  "groups_unmapped": 0,
+  "groups_upstream_unresolved": 0,
+  "counts": {
+   "identical": 5,
+   "different": 5,
+   "upstream_only": 1,
+   "dash_only": 4,
+   "unmapped": 0
+  }
+ }
+}</script>
+<script type="application/json" id="bd-annotations">{
+ "schema_version": "bd-annotations/1",
+ "producer": {
+  "name": "claude-fable",
+  "kind": "agent",
+  "session": "design-stage-0-fixture"
+ },
+ "manifest_head_sha": "183f168ef9d32a809fed0f8b51002f01bfb2bb77",
+ "annotations": [
+  {
+   "difference_id": "bd1:a1f3c2e491b07d55",
+   "judgment": "adaptation",
+   "confidence": "high",
+   "rationale_md": "Dash threads CEvoDB& evodb through LoadChainstate. The extra parameter exists only on the Dash side because EvoDB is Dash-specific infrastructure; the surrounding signature change mirrors upstream exactly. Different because Dash does something differently, not because Dash lacks something.",
+   "refs": [
+    "src/node/chainstate.cpp:24"
+   ]
+  },
+  {
+   "difference_id": "bd1:c9d47a01e6b2f5d3",
+   "judgment": "adaptation",
+   "confidence": "high",
+   "rationale_md": "The CChainState -> Chainstate rename must be propagated into src/evo/deterministicmns.cpp, a file that does not exist upstream. A dash-only hunk in an evo/ file during a rename backport is the expected adaptation shape.",
+   "refs": [
+    "src/evo/deterministicmns.cpp:612"
+   ]
+  },
+  {
+   "difference_id": "bd1:5f8a3d10c47be922",
+   "judgment": "adaptation",
+   "confidence": "high",
+   "rationale_md": "Dash's WriteSnapshotBaseBlockhash carries fclose() error handling that upstream added later in bitcoin#29307, which Dash already backported. The divergence is Dash being ahead of this PR's upstream snapshot, not a workaround masking a missing prerequisite.",
+   "refs": [
+    "src/node/utxo_snapshot.cpp:35",
+    "https://github.com/bitcoin/bitcoin/pull/29307"
+   ]
+  },
+  {
+   "difference_id": "bd1:2b64e0d95c1a78f3",
+   "judgment": "regression-risk",
+   "confidence": "medium",
+   "severity": "medium",
+   "rationale_md": "ReadSnapshotBaseBlockhash performs 'afile >> base_blockhash' with no deserialization exception handling: a truncated or corrupt base_blockhash file throws out of snapshot init instead of returning std::nullopt. Prior publication-gate review flagged this as MEDIUM. The Dash-side log-message change itself is a benign adaptation; the risk is the shared missing try/catch around the read path.",
+   "refs": [
+    "src/node/utxo_snapshot.cpp:62-77"
+   ]
+  },
+  {
+   "difference_id": "bd1:e07c44b19d2a86c1",
+   "judgment": "adaptation",
+   "confidence": "high",
+   "rationale_md": "CompleteChainstateInitialization gains CEvoDB&, LLMQContext&, and CChainstateHelper& parameters on the Dash side. These are Dash-specific subsystems that must be initialized alongside the chainstate; upstream has no equivalent. Signature shape otherwise tracks upstream.",
+   "refs": [
+    "src/node/chainstate.cpp:60-75"
+   ]
+  },
+  {
+   "difference_id": "bd1:91ad5b3f07e6c284",
+   "judgment": "regression-risk",
+   "confidence": "high",
+   "severity": "high",
+   "rationale_md": "ActivateSnapshot wires the snapshot chainstate to the node-global EvoDB and chain helper. Snapshot and background chainstates therefore share one EvoDB/chain-helper instance; after a restart past DIP3 activation the rebuilt DIP3 state can be inconsistent between the two chainstates. Prior publication-gate review flagged this as HIGH. Needs either per-chainstate evo state or an explicit invariant argument before this backport lands.",
+   "refs": [
+    "src/validation.cpp:5848-5857",
+    "src/node/chainstate.cpp:60-75",
+    "src/node/chainstate.cpp:249-268"
+   ]
+  },
+  {
+   "difference_id": "bd1:6cf120a9be483d57",
+   "judgment": "question",
+   "confidence": "medium",
+   "rationale_md": "Upstream's LoadChainstate calls chainman.DetectSnapshotChainstate(options.mempool) to clean up a fully-validated background chainstate from a prior run; the Dash primary commit does not include this hunk and the supplement does not restore it. Is snapshot-completion detection intentionally deferred to a later milestone, or was the hunk lost in conflict resolution? Needs a human answer before a PASS verdict.",
+   "refs": [
+    "src/node/chainstate.cpp:244-252"
+   ]
+  },
+  {
+   "difference_id": "bd1:38e6f7a2d09154cb",
+   "judgment": "regression-risk",
+   "confidence": "high",
+   "severity": "high",
+   "rationale_md": "The supplement runs DashChainstateSetup for the snapshot chainstate using the same evodb/llmq_ctx/chain_helper instances passed to CompleteChainstateInitialization for the active chainstate. This is the init-path half of the shared-EvoDB finding on bd1:91ad5b3f07e6c284: both chainstates mutate one evo state store post-DIP3 restart.",
+   "refs": [
+    "src/node/chainstate.cpp:249-268"
+   ]
+  },
+  {
+   "difference_id": "bd1:f45db8016c39a7e2",
+   "judgment": "adaptation",
+   "confidence": "high",
+   "rationale_md": "Test-only wiring: SetupDashTestContext() must run before SetupSnapshot() so the evo/llmq test context mirrors the production init order. Dash-specific test scaffolding with no upstream counterpart.",
+   "refs": [
+    "src/test/validation_chainstatemanager_tests.cpp:410-418"
+   ]
+  },
+  {
+   "difference_id": "bd1:1a2c6de8f4507b93",
+   "judgment": "workaround",
+   "confidence": "medium",
+   "severity": "medium",
+   "rationale_md": "Upstream logs the filesystem error via fsbridge::get_filesystem_error_message(e); Dash substitutes e.code().message(). That helper does not exist in Dash yet (it arrived with the boost->std filesystem migration), so the substitution is a manual reimplementation of a missing upstream API — the classic workaround signature. On Windows the raw code().message() can mangle non-ASCII paths, which is exactly what the helper exists to fix.",
+   "refs": [
+    "src/validation.cpp:5889-5891"
+   ],
+   "suggested_upstream_prs": [
+    20744
+   ]
+  }
+ ],
+ "group_summaries": [
+  {
+   "group_key": "bitcoin#25667",
+   "summary_md": "Core assumeutxo init backport plus a Dash supplement. Two carried-forward gate findings: HIGH shared EvoDB/chain-helper between snapshot and background chainstates (bd1:91ad5b3f07e6c284, bd1:38e6f7a2d09154cb) and MEDIUM missing deser exception handling in ReadSnapshotBaseBlockhash (bd1:2b64e0d95c1a78f3). One open question: dropped DetectSnapshotChainstate call (bd1:6cf120a9be483d57). Remaining differences are clean adaptations."
+  },
+  {
+   "group_key": "bitcoin#26828",
+   "summary_md": "Faithful except one workaround: e.code().message() substitutes for the missing fsbridge::get_filesystem_error_message helper (bd1:1a2c6de8f4507b93). Consider backporting the filesystem-error-message helper first or accepting the divergence explicitly.",
+   "suggested_upstream_prs": [
+    20744
+   ]
+  }
+ ]
+}</script>
+<!-- SYNTHETIC demo-state fixtures: NOT part of the PR #50 manifest. Rendered only when
+     "show edge-state demos" is enabled, in a clearly marked section. -->
+<script type="application/json" id="bd-demo">
+{
+  "unmapped_group": {
+    "key": "unmapped:9abc1234def0", "state": "unmapped",
+    "commits": [{"sha": "9abc1234def0", "role": "unmapped", "subject": "backport: Merge bitcoin#25077, 26533 (multi-PR squash)"}],
+    "mapping_evidence": [
+      {"source": "subject", "value": "bitcoin#25077", "outcome": "rejected: second PR number present in same subject"},
+      {"source": "subject", "value": "bitcoin#26533", "outcome": "rejected: second PR number present in same subject"},
+      {"source": "trailer", "value": "(none)", "outcome": "no Backport-Of trailer"}
+    ],
+    "differences": [], "counts": {"identical":0,"different":0,"upstream_only":0,"dash_only":0,"unmapped":1}
+  },
+  "unresolved_group": {
+    "key": "bitcoin#99999", "state": "upstream-unresolved", "upstream_pr": 99999,
+    "upstream": {"merge_sha": null, "merge_parent1": null, "resolution_method": "unresolved",
+      "resolution_command": "git log --merges --first-parent --grep='^Merge bitcoin/bitcoin#99999\\b' --grep='^Merge #99999\\b' --format=%H master",
+      "verified": false, "candidates": []},
+    "commits": [{"sha": "0f1e2d3c4b5a", "role": "primary", "subject": "Merge bitcoin/bitcoin#99999: synthetic demo commit"}],
+    "differences": [], "counts": {"identical":0,"different":0,"upstream_only":0,"dash_only":0,"unmapped":0}
+  },
+  "skipped_file": {"upstream_path": "src/qt/res/icons/demo.png", "dash_path": "src/qt/res/icons/demo.png",
+    "state": "skipped-binary", "skip_reason": "binary file (E5)",
+    "inspect_command": "git diff-tree -r -p 183f168ef9d^ 183f168ef9d -- src/qt/res/icons/demo.png"},
+  "run_error": {"code": "E4", "detail": "fetch failure: missing object 1234abcd… while reading refs/pull/50/head (synthetic demo)"}
+}
+</script>
+
+<script>
+'use strict';
+/* NON-PRODUCTION PROTOTYPE.
+ * Evidence (classes, counts, hunks, scores) comes ONLY from the embedded manifest.
+ * Annotations come ONLY from the embedded validated overlay file.
+ * The two are rendered by separate functions writing to separate DOM slots
+ * (renderCard vs renderAnnot) — mirroring DESIGN D6's disjoint-code-path rule.
+ * The ONLY thing computed here that production precomputes is the display-level
+ * intraline token diff (manifest.intraline absent in the fixture); it affects
+ * highlighting only, never classification. */
+
+const M = JSON.parse(document.getElementById('bd-manifest').textContent);
+const A = JSON.parse(document.getElementById('bd-annotations').textContent);
+const DEMO = JSON.parse(document.getElementById('bd-demo').textContent);
+
+const CLASSES = ['identical','different','upstream-only','dash-only','unmapped'];
+const state = {
+  deltaOnly: true, raw: false, ctx: false, overlay: true, demo: false,
+  filters: new Set(CLASSES),          // active classes
+  expandedStrips: new Set(),          // file keys with identical shown despite deltaOnly
+  focusIdx: -1,
+};
+
+/* ---------- helpers (textContent-only DOM) ---------- */
+function el(tag, attrs, ...kids){
+  const n = document.createElement(tag);
+  for (const [k,v] of Object.entries(attrs||{})){
+    if (k==='text') n.textContent = v;
+    else if (k==='dataset') Object.assign(n.dataset, v);
+    else n.setAttribute(k, v);
+  }
+  for (const k of kids) if (k!=null) n.append(k);
+  return n;
+}
+function announce(msg){ document.getElementById('live').textContent = msg; }
+function copy(txt, label){
+  (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject())
+    .then(()=>announce(label+' copied'), ()=>announce('copy failed'));
+}
+
+/* ---------- display-only token diff (prototype stand-in for manifest.intraline) ---------- */
+function tokens(s){ return s.match(/[A-Za-z_][A-Za-z0-9_]*|::|->|\s+|\S/g) || []; }
+function markLine(line, otherLines){
+  // Highlight tokens of `line` not present in any counterpart line (multiset-ish, cheap).
+  const bag = new Set();
+  otherLines.forEach(l => tokens(l).forEach(t => { if (t.trim()) bag.add(t); }));
+  const frag = document.createDocumentFragment();
+  for (const t of tokens(line)){
+    if (t.trim() && !bag.has(t)) frag.append(el('mark',{text:t}));
+    else frag.append(document.createTextNode(t));
+  }
+  return frag;
+}
+
+/* ---------- annotation index ---------- */
+const annByDiff = new Map();
+for (const ann of A.annotations){
+  if (!annByDiff.has(ann.difference_id)) annByDiff.set(ann.difference_id, []);
+  annByDiff.get(ann.difference_id).push(ann);
+}
+const gsumByKey = new Map((A.group_summaries||[]).map(g=>[g.group_key,g]));
+const overlayFresh = A.manifest_head_sha === M.source.head_sha;
+
+/* ---------- M1 self-check (defense in depth) ---------- */
+(function verifyCounts(){
+  const tot = {identical:0,different:0,upstream_only:0,dash_only:0,unmapped:0};
+  let bad = false;
+  for (const g of M.groups){
+    const c = {identical:0,different:0,upstream_only:0,dash_only:0,unmapped:0};
+    (g.differences||[]).forEach(d=>c[d.class.replace(/-/g,'_')]++);
+    for (const k in c){ tot[k]+=c[k]; if (g.counts && c[k]!==g.counts[k]) bad = true; }
+  }
+  for (const k in tot) if (tot[k]!==M.summary.counts[k]) bad = true;
+  if (bad) document.getElementById('inconsistentBanner').style.display='block';
+})();
+
+/* ---------- header / footer ---------- */
+(function header(){
+  document.getElementById('title').textContent =
+    `backport-delta — ${M.source.repo}#${M.source.pr}`;
+  document.title = document.getElementById('title').textContent + ' (prototype)';
+  const mr = document.getElementById('metaRow');
+  const sha = el('code',{text:'head '+M.source.head_sha.slice(0,12)+'…', title:M.source.head_sha,
+    role:'button', tabindex:'0', 'aria-label':'copy head SHA'});
+  sha.addEventListener('click',()=>copy(M.source.head_sha,'head SHA'));
+  sha.addEventListener('keydown',e=>{ if(e.key==='Enter') copy(M.source.head_sha,'head SHA'); });
+  mr.append(
+    el('span',{text:`base ${M.source.base_branch} @ ${M.source.base_sha}`}), sha,
+    el('span',{text:'generated '+M.run.generated_at}),
+    el('span',{text:'freshness: static report — re-check with `gh pr view '+M.source.pr+' --json headRefOid`'}),
+  );
+  const stale = el('button',{'aria-pressed':'false', text:'simulate force-push (stale)'});
+  stale.addEventListener('click',()=>{
+    const on = stale.getAttribute('aria-pressed')!=='true';
+    stale.setAttribute('aria-pressed', on);
+    document.getElementById('staleBanner').style.display = on?'block':'none';
+  });
+  const demo = el('button',{'aria-pressed':'false', text:'show edge-state demos'});
+  demo.addEventListener('click',()=>{ state.demo = !state.demo;
+    demo.setAttribute('aria-pressed', state.demo); render(); });
+  mr.append(stale, demo);
+  document.getElementById('foot').append(
+    el('span',{text:'generator '+M.generator.version}),
+    el('span',{text:'matcher params '+M.matcher.params_version+' · threshold '+M.matcher.score_threshold}),
+    el('span',{text:'token map '+M.matcher.token_map_version+' ('+M.matcher.token_map.length+' rules)'}),
+    el('span',{text:'schema '+M.schema_version}),
+    el('span',{text:M.generator.fixture_note ? 'FIXTURE: '+M.generator.fixture_note : ''}),
+  );
+})();
+
+/* ---------- summary bar: filter chips + toggles ---------- */
+function buildSummary(){
+  const bar = document.getElementById('summaryBar');
+  bar.textContent = '';
+  CLASSES.forEach((cls,i)=>{
+    const key = cls.replace(/-/g,'_');
+    const b = el('button',{class:'chip c-'+cls,'aria-pressed':state.filters.has(cls),
+      'aria-label':`filter ${cls} (${M.summary.counts[key]}) — key ${i+1}`},
+      el('span',{class:'dot d-'+cls}), el('span',{text:`${M.summary.counts[key]} ${cls}`}));
+    b.addEventListener('click',()=>toggleFilter(cls));
+    bar.append(b);
+  });
+  bar.append(el('span',{class:'badge',text:`${M.summary.groups_total} groups (${M.summary.groups_ok} ok)`}));
+  const mk=(label,key,prop,press)=>{
+    const b=el('button',{'aria-pressed':press, text:label, title:'key: '+key});
+    b.addEventListener('click',()=>toggle(prop)); bar.append(b); return b;
+  };
+  mk('delta-only','d','deltaOnly',state.deltaOnly);
+  mk('raw','r','raw',state.raw);
+  mk('full context','c','ctx',state.ctx);
+  if (A.annotations.length){
+    const b=el('button',{'aria-pressed':state.overlay,title:'key: a',
+      text:`🤖 overlay: ${A.producer.name} (${A.annotations.length})${overlayFresh?'':' — STALE, rejected'}`});
+    b.addEventListener('click',()=>toggle('overlay')); bar.append(b);
+  }
+  const h=el('button',{text:'? help'}); h.addEventListener('click',()=>helpToggle(true)); bar.append(h);
+}
+function toggle(prop){
+  state[prop]=!state[prop];
+  announce(prop+' '+(state[prop]?'on':'off'));
+  render();
+}
+function toggleFilter(cls){
+  state.filters.has(cls) ? state.filters.delete(cls) : state.filters.add(cls);
+  render();
+}
+
+/* ---------- rendering ---------- */
+function visibleClasses(){
+  const v = new Set(state.filters);
+  if (state.deltaOnly) v.delete('identical'); // strips re-add per file on demand
+  return v;
+}
+
+function renderHunkCol(title, hunk, side, other){
+  const col = el('div',{class:'col'});
+  col.append(el('h5',{text:title+(hunk?' '+hunk.header:'')}));
+  if (!hunk){
+    col.append(el('div',{class:'empty',
+      text: side==='u' ? 'no upstream counterpart (dash-only)' : 'not present in Dash patch (upstream-only)'}));
+    return col;
+  }
+  const useNorm = !state.raw;
+  const rem = useNorm && hunk.removed_norm ? hunk.removed_norm : hunk.removed_raw;
+  const add = useNorm && hunk.added_norm ? hunk.added_norm : hunk.added_raw;
+  const oRem = other ? ((useNorm && other.removed_norm) ? other.removed_norm : other.removed_raw) : null;
+  const oAdd = other ? ((useNorm && other.added_norm) ? other.added_norm : other.added_raw) : null;
+  const pre = el('div',{class:'hunk'});
+  if (state.ctx) (hunk.context_before||[]).forEach(l=>pre.append(el('span',{class:'ln ctx',text:' '+l})));
+  rem.forEach(l=>{
+    const ln = el('span',{class:'ln rem'}); ln.append('-');
+    ln.append(other && oRem ? markLine(l,oRem) : document.createTextNode(l)); pre.append(ln);
+  });
+  add.forEach(l=>{
+    const ln = el('span',{class:'ln add'}); ln.append('+');
+    ln.append(other && oAdd ? markLine(l,oAdd) : document.createTextNode(l)); pre.append(ln);
+  });
+  if (state.ctx) (hunk.context_after||[]).forEach(l=>pre.append(el('span',{class:'ln ctx',text:' '+l})));
+  col.append(pre);
+  return col;
+}
+
+function renderAnnot(card, diffId){
+  // Disjoint path: overlay chips only; never touches evidence nodes.
+  if (!state.overlay || !overlayFresh) return;
+  for (const ann of (annByDiff.get(diffId)||[])){
+    const box = el('div',{class:'annot',role:'note','aria-label':'AI annotation'});
+    box.append(el('span',{class:'who',text:'🤖 '+ann.judgment+' · '+ann.confidence
+      +(ann.severity?' · severity '+ann.severity:'')+' — '+A.producer.name+' '}));
+    const det = el('details',{}, el('summary',{text:'rationale'}),
+      el('p',{text:ann.rationale_md}));
+    if (ann.refs) det.append(el('p',{text:'refs: '+ann.refs.join(' · ')}));
+    if (ann.suggested_upstream_prs)
+      det.append(el('p',{text:'suggested prereqs: '+ann.suggested_upstream_prs.map(n=>'bitcoin#'+n).join(', ')}));
+    box.append(det);
+    card.append(box);
+  }
+}
+
+function renderCard(d, group){
+  const card = el('section',{class:'card k-'+d.class, id:'diff-'+d.id.replace(/[:#]/g,'-'),
+    tabindex:'-1', dataset:{diffid:d.id}, 'aria-label':d.class+' difference '+d.id});
+  const head = el('div',{class:'cardhead'});
+  const idc = el('code',{text:d.id, title:'click to copy annotation key', role:'button', tabindex:'0'});
+  idc.addEventListener('click',()=>copy(d.id,'difference ID'));
+  head.append(idc, el('span',{class:'chip c-'+d.class}, el('span',{class:'dot d-'+d.class}),
+    el('span',{text:d.class})));
+  if (d.score) head.append(el('span',{class:'badge',text:'score '+d.score}));
+  if (d.ordering==='crossed') head.append(el('span',{class:'badge',text:'⤫ crossed'}));
+  if (d.class==='identical' && d.raw_equal===false)
+    head.append(el('span',{class:'badge',title:'identical after normalization only; raw bytes differ',text:'≈ normalized match'}));
+  if (state.raw) head.append(el('span',{class:'badge',text:'RAW'}));
+  const paths = (d.upstream_path===d.dash_path) ? (d.dash_path||d.upstream_path)
+    : `${d.upstream_path??'∅'} → ${d.dash_path??'∅'}`;
+  head.append(el('span',{class:'badge',text:paths}));
+  const prov = el('details',{class:'provenance'}, el('summary',{text:'provenance'}));
+  for (const k of ['upstream_command','dash_command']) if (d.provenance[k])
+    prov.append(el('pre',{class:'cmd',text:d.provenance[k]}));
+  head.append(prov);
+  card.append(head);
+  const cols = el('div',{class:'cols'});
+  const paired = d.class==='different' || d.class==='identical';
+  cols.append(renderHunkCol('UPSTREAM', d.upstream_hunk, 'u', paired?d.dash_hunk:null));
+  cols.append(renderHunkCol('DASH', d.dash_hunk, 'd', paired?d.upstream_hunk:null));
+  card.append(cols);
+  renderAnnot(card, d.id);
+  return card;
+}
+
+function renderStateCard(g){
+  if (g.state==='unmapped'){
+    const c = el('div',{class:'statecard'});
+    c.append(el('h4',{text:'unmapped — no unambiguous upstream mapping'}));
+    const ul = el('ul');
+    (g.mapping_evidence||[]).forEach(ev=>ul.append(el('li',{text:`${ev.source}: ${ev.value} — ${ev.outcome}`})));
+    c.append(ul); return c;
+  }
+  const c = el('div',{class:'statecard amber'});
+  c.append(el('h4',{text:'E1 upstream-unresolved — merge commit not found'}));
+  c.append(el('p',{text:'candidates: '+((g.upstream.candidates||[]).join(', ')||'(none)')}));
+  c.append(el('pre',{class:'cmd',text:g.upstream.resolution_command}));
+  return c;
+}
+
+function renderGroup(g, demo){
+  const sec = el('article',{class:'group', id:'group-'+g.key.replace(/[^a-z0-9]/gi,'-')});
+  const head = el('header');
+  head.append(el('h3',{text:g.key + (g.upstream_title? ' — '+g.upstream_title : '') + (demo?'  [SYNTHETIC DEMO]':'')}));
+  const ul = el('ul',{class:'commits'});
+  g.commits.forEach(c=>ul.append(el('li',{},
+    el('code',{text:c.sha}),' ',el('span',{class:'role',text:c.role}),' ',
+    el('span',{text:c.subject}))));
+  head.append(ul);
+  if (g.upstream){
+    const p = el('p',{class:'meta'});
+    p.append(el('span',{text:'upstream: '+(g.upstream.merge_sha||'unresolved')+' via '+g.upstream.resolution_method}));
+    if (g.upstream.verified===false)
+      p.append(el('span',{class:'role unverified',title:'provenance not yet confirmed against a bitcoin mirror',text:'⚠ unverified upstream SHA'}));
+    const det=el('details',{class:'provenance'},el('summary',{text:'resolution command'}),
+      el('pre',{class:'cmd',text:g.upstream.resolution_command}));
+    p.append(det); head.append(p);
+  }
+  sec.append(head);
+  if (state.overlay && overlayFresh && gsumByKey.has(g.key)){
+    const gs = gsumByKey.get(g.key);
+    const box = el('div',{class:'gsum',role:'note'});
+    box.append(el('span',{class:'who',text:'🤖 group summary — '+A.producer.name+': '}),
+      el('span',{text:gs.summary_md}));
+    if (gs.suggested_upstream_prs)
+      box.append(el('p',{text:'suggested prereqs: '+gs.suggested_upstream_prs.map(n=>'bitcoin#'+n).join(', ')}));
+    sec.append(box);
+  }
+  if (g.state!=='ok'){ sec.append(renderStateCard(g)); return sec; }
+
+  // Group differences by file (dash path preferred), preserving manifest order.
+  const byFile = new Map();
+  (g.differences||[]).forEach(d=>{
+    const fk = d.dash_path || d.upstream_path || '(unknown)';
+    if (!byFile.has(fk)) byFile.set(fk,[]);
+    byFile.get(fk).push(d);
+  });
+  const vis = visibleClasses();
+  for (const [file, diffs] of byFile){
+    const fsec = el('div',{class:'filesec'});
+    fsec.append(el('h4',{text:'‎'+file, title:file}));
+    const stripKey = g.key+'|'+file;
+    let hiddenIdentical = 0, hiddenByFilter = 0;
+    for (const d of diffs){
+      const identicalHidden = d.class==='identical' && state.deltaOnly
+        && state.filters.has('identical') && !state.expandedStrips.has(stripKey);
+      if (identicalHidden){ hiddenIdentical++; continue; }
+      if (!state.filters.has(d.class)) { hiddenByFilter++; continue; }
+      fsec.append(renderCard(d,g));
+    }
+    if (hiddenIdentical){
+      const s = el('button',{class:'strip','aria-expanded':'false',
+        text:`${hiddenIdentical} identical hunk${hiddenIdentical>1?'s':''} hidden (delta-only) — show`});
+      s.addEventListener('click',()=>{ state.expandedStrips.add(stripKey); render(); });
+      fsec.append(s);
+    }
+    if (state.expandedStrips.has(stripKey) && state.deltaOnly){
+      const s = el('button',{class:'strip','aria-expanded':'true',text:'re-collapse identical hunks'});
+      s.addEventListener('click',()=>{ state.expandedStrips.delete(stripKey); render(); });
+      fsec.append(s);
+    }
+    if (hiddenByFilter)
+      fsec.append(el('div',{class:'strip',text:hiddenByFilter+' hidden by class filter'}));
+    sec.append(fsec);
+  }
+  const c = g.counts;
+  sec.append(el('p',{class:'meta',style:'padding:0 12px 10px',
+    text:`group counts — identical ${c.identical} · different ${c.different} · upstream-only ${c.upstream_only} · dash-only ${c.dash_only}`}));
+  return sec;
+}
+
+function render(){
+  buildSummary();
+  const main = document.getElementById('main');
+  const rail = document.getElementById('rail');
+  main.textContent = '';
+  rail.textContent = ''; rail.append(el('h2',{text:'Commits'}));
+  if (state.overlay && A.annotations.length && !overlayFresh){
+    const b=document.getElementById('errBanner');
+    b.style.display='block';
+    b.textContent='Overlay rejected (A1): annotations were produced for head '
+      +A.manifest_head_sha.slice(0,12)+'…, manifest is '+M.source.head_sha.slice(0,12)+'…. Rendering evidence only.';
+  } else document.getElementById('errBanner').style.display = state.demoErr?'block':'none';
+
+  const groups = [...M.groups];
+  const demoKeys = new Set();
+  if (state.demo){
+    groups.push(DEMO.unmapped_group, DEMO.unresolved_group);
+    demoKeys.add(DEMO.unmapped_group.key); demoKeys.add(DEMO.unresolved_group.key);
+  }
+  for (const g of groups){
+    const nonIdentical = (g.differences||[]).filter(d=>d.class!=='identical').length;
+    const a = el('a',{href:'#group-'+g.key.replace(/[^a-z0-9]/gi,'-')},
+      el('span',{text:g.key + (g.commits.length>1 ? ` (+${g.commits.length-1})` : '')}),
+      el('span',{class:'badge',text: g.state==='ok' ? nonIdentical+'Δ' : (g.state==='unmapped'?'⛔':'⚠')}));
+    rail.append(a);
+    main.append(renderGroup(g, demoKeys.has(g.key)));
+  }
+  if (state.demo){
+    const dsec = el('section',{class:'demo'});
+    dsec.append(el('p',{text:'SYNTHETIC DEMOS below — not part of the PR #50 manifest. They exercise E4 (run error) and E5 (skipped file) render states.'}));
+    const b = el('div',{class:'statecard'});
+    b.append(el('h4',{text:'run error '+DEMO.run_error.code}), el('p',{text:DEMO.run_error.detail}),
+      el('p',{text:'Groups that resolved still render above — partial success is explicit.'}));
+    const sk = el('div',{class:'statecard amber'});
+    sk.append(el('h4',{text:'skipped file — '+DEMO.skipped_file.state}),
+      el('p',{text:DEMO.skipped_file.dash_path+': '+DEMO.skipped_file.skip_reason}),
+      el('pre',{class:'cmd',text:DEMO.skipped_file.inspect_command}));
+    dsec.append(b, sk); main.append(dsec);
+  }
+  updateRailCurrent();
+  restoreFocus();
+}
+
+/* ---------- keyboard navigation ---------- */
+function cards(){ return [...document.querySelectorAll('.card')]; }
+function focusCard(idx){
+  const cs = cards(); if (!cs.length) return;
+  state.focusIdx = Math.max(0, Math.min(idx, cs.length-1));
+  cs.forEach((c,i)=>c.dataset.focused = (i===state.focusIdx));
+  const c = cs[state.focusIdx];
+  c.focus({preventScroll:true});
+  c.scrollIntoView({block:'center'});
+  announce('difference '+(state.focusIdx+1)+' of '+cs.length+': '+c.getAttribute('aria-label'));
+}
+function restoreFocus(){
+  if (state.focusIdx>=0) cards().forEach((c,i)=>c.dataset.focused=(i===state.focusIdx));
+}
+function groupAnchors(){ return [...document.querySelectorAll('article.group')]; }
+function currentGroupIdx(){
+  const gs = groupAnchors();
+  let best = 0;
+  gs.forEach((g,i)=>{ if (g.getBoundingClientRect().top <= 80) best = i; });
+  return best;
+}
+function updateRailCurrent(){
+  const gs = groupAnchors(); const links = [...document.querySelectorAll('nav.rail a')];
+  const cur = currentGroupIdx();
+  links.forEach((a,i)=>a.setAttribute('aria-current', i===cur ? 'true':'false'));
+}
+document.addEventListener('scroll', updateRailCurrent, {passive:true});
+function helpToggle(show){
+  const h = document.getElementById('help');
+  h.hidden = show===undefined ? !h.hidden : !show;
+  if (!h.hidden) document.getElementById('helpClose').focus();
+}
+document.getElementById('helpClose').addEventListener('click',()=>helpToggle(false));
+
+document.addEventListener('keydown', e=>{
+  const t = e.target;
+  if (t.matches('input,textarea,select,summary')) { if (e.key!=='Escape') return; }
+  if (e.key==='Escape'){ helpToggle(false); return; }
+  if (e.ctrlKey||e.metaKey||e.altKey) return;
+  switch(e.key){
+    case 'j': focusCard(state.focusIdx+1); break;
+    case 'k': focusCard(state.focusIdx-1); break;
+    case '[': { const gs=groupAnchors(); gs[Math.max(0,currentGroupIdx()-1)].scrollIntoView(); break; }
+    case ']': { const gs=groupAnchors(); gs[Math.min(gs.length-1,currentGroupIdx()+1)].scrollIntoView(); break; }
+    case 'd': toggle('deltaOnly'); break;
+    case 'r': toggle('raw'); break;
+    case 'c': toggle('ctx'); break;
+    case 'a': toggle('overlay'); break;
+    case 'p': { const c=cards()[state.focusIdx];
+      if (c){ const d=c.querySelector('.provenance'); d.open=!d.open; } break; }
+    case 'y': { const c=cards()[state.focusIdx];
+      if (c) copy(c.dataset.diffid,'difference ID'); break; }
+    case '?': helpToggle(true); break;
+    case '1': case '2': case '3': case '4': case '5':
+      toggleFilter(CLASSES[+e.key-1]); break;
+    default: return;
+  }
+  e.preventDefault();
+});
+
+render();
+</script>
+</body>
+</html>
