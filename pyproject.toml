@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "backport-delta"
+version = "0.1.0"
+description = "Deterministic diff-of-diffs generator + static report renderer for Bitcoin Core -> Dash Core backports"
+readme = "README.md"
+requires-python = ">=3.8"
+license = { file = "LICENSE" }
+authors = [{ name = "backport-delta contributors" }]
+keywords = ["bitcoin", "dash", "backport", "diff", "code-review"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Topic :: Software Development :: Version Control :: Git",
+    "Operating System :: POSIX",
+]
+# Stdlib-only by design (DESIGN §7/D10): no runtime dependencies.
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/PastaPastaPasta/backport-delta"
+Source = "https://github.com/PastaPastaPasta/backport-delta"
+
+[project.scripts]
+backport-delta = "backport_delta.cli:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["backport_delta*"]
+
+[tool.setuptools.package-data]
+"backport_delta.tests" = ["goldens/*.json"]
