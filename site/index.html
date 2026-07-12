@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>backport-delta · report index</title>
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--muted:#666;--line:#ddd;--card:#fafafa;
+--ok:#1f8a3b;--partial:#b9770e;--error:#c0392b;--chip:#eee;}
+@media (prefers-color-scheme:dark){:root{--bg:#121212;--fg:#e8e8e8;--muted:#9aa;
+--line:#333;--card:#1c1c1c;--chip:#2a2a2a;}}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;
+color:var(--fg);background:var(--bg)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+header{padding:16px 20px;border-bottom:1px solid var(--line)}
+h1{margin:0 0 4px;font-size:20px}
+.muted{color:var(--muted)}
+main{padding:16px 20px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:900px}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;
+vertical-align:top;font-size:13px}
+th{background:var(--card);position:sticky;top:0}
+tr:hover td{background:var(--card)}
+code.sha{word-break:break-all}
+.state{font-weight:bold}
+.state.ok{color:var(--ok)}.state.partial{color:var(--partial)}
+.state.error{color:var(--error)}
+.counts span{display:inline-block;margin-right:8px;white-space:nowrap}
+.na{color:var(--muted);font-style:italic}
+a{color:inherit}
+footer{padding:12px 20px;border-top:1px solid var(--line);color:var(--muted);
+font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>backport-delta report index</h1>
+  <div class="muted">Deterministic Bitcoin Core → Dash Core backport diff-of-diffs reports.
+  Each row pins one immutable per-head report.</div>
+</header>
+<main>
+<table>
+<thead>
+<tr>
+<th>Repo / PR</th><th>Head SHA</th><th>Generated</th><th>Run state</th>
+<th>Groups</th><th>Difference counts</th><th>Report</th>
+</tr>
+</thead>
+<tbody>
+<tr><td><a href="https://github.com/PastaPastaPasta/dash">PastaPastaPasta/dash</a><br><span class="muted"><a href="https://github.com/PastaPastaPasta/dash/pull/50">PR #50</a></span></td><td><code class="sha">183f168ef9d32a809fed0f8b51002f01bfb2bb77</code></td><td>2026-07-12T18:00:25Z</td><td><span class="state ok">ok</span></td><td>4 total (4 ok, 0 unmapped, 0 unresolved)</td><td><span class="counts"><span>= 231 identical</span><span>Δ 24 different</span><span>U 45 upstream-only</span><span>D 113 dash-only</span><span>? 0 unmapped</span></span></td><td><a href="pastapastapasta-dash/pr-50/183f168ef9d32a809fed0f8b51002f01bfb2bb77/r1/index.html">open report</a></td></tr>
+<tr><td><a href="https://github.com/dashpay/dash">dashpay/dash</a><br><span class="muted"><a href="https://github.com/dashpay/dash/pull/7119">PR #7119</a></span></td><td><code class="sha">5e32a3ee2bdb9f1f5bb5e3f6343259dae9f3f17f</code></td><td>2026-07-12T18:01:02Z</td><td><span class="state ok">ok</span></td><td>1 total (1 ok, 0 unmapped, 0 unresolved)</td><td><span class="counts"><span>= 0 identical</span><span>Δ 1 different</span><span>U 0 upstream-only</span><span>D 0 dash-only</span><span>? 0 unmapped</span></span></td><td><a href="dashpay-dash/pr-7119/5e32a3ee2bdb9f1f5bb5e3f6343259dae9f3f17f/r1/index.html">open report</a></td></tr>
+<tr><td><a href="https://github.com/dashpay/dash">dashpay/dash</a><br><span class="muted"><a href="https://github.com/dashpay/dash/pull/7388">PR #7388</a></span></td><td><code class="sha">7deb6fb06723e5b4ea24572a8e199d57e2de4d3c</code></td><td>2026-07-12T18:01:00Z</td><td><span class="state ok">ok</span></td><td>1 total (1 ok, 0 unmapped, 0 unresolved)</td><td><span class="counts"><span>= 5 identical</span><span>Δ 0 different</span><span>U 4 upstream-only</span><span>D 3 dash-only</span><span>? 0 unmapped</span></span></td><td><a href="dashpay-dash/pr-7388/7deb6fb06723e5b4ea24572a8e199d57e2de4d3c/r1/index.html">open report</a></td></tr>
+<tr><td><a href="https://github.com/dashpay/dash">dashpay/dash</a><br><span class="muted"><a href="https://github.com/dashpay/dash/pull/7451">PR #7451</a></span></td><td><code class="sha">52ef36c57ab4ad043ed055a9fd450a7729296145</code></td><td>2026-07-12T18:00:41Z</td><td><span class="state partial">partial</span></td><td>5 total (4 ok, 1 unmapped, 0 unresolved)</td><td><span class="counts"><span>= 228 identical</span><span>Δ 25 different</span><span>U 47 upstream-only</span><span>D 122 dash-only</span><span>? 0 unmapped</span></span></td><td><a href="dashpay-dash/pr-7451/52ef36c57ab4ad043ed055a9fd450a7729296145/r1/index.html">open report</a></td></tr>
+</tbody>
+</table>
+</main>
+<footer>4 report(s) · backport-delta 0.1.0</footer>
+</body>
+</html>
