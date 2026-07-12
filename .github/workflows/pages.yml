@@ -1,0 +1,52 @@
+name: Deploy Pages
+
+# Publishes the committed, pre-generated `site/` tree to GitHub Pages, deploying
+# from Actions (not from a branch). Security posture:
+#   * Triggers only on push to the default branch and manual dispatch — never on
+#     pull_request or pull_request_target, so untrusted PR code can never reach a
+#     privileged (pages: write) context.
+#   * Deploys the committed static tree verbatim; it does not build from, or
+#     execute, any PR-supplied content.
+#   * Least-privilege permissions; references no repository secrets. The site
+#     itself carries no dynamic JavaScript dependencies.
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "site/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Allow only one concurrent deployment; do not cancel an in-progress one.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload site artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

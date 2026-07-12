@@ -1,0 +1,58 @@
+name: CI
+
+# CI runs the deterministic test suite and static checks. It never deploys,
+# references no secrets, and uses a read-only token. No pull_request_target.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.11", "3.12"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Set up Node (for node --check of rendered report JS)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install (editable)
+        run: python -m pip install --upgrade pip && pip install -e .
+
+      - name: Byte-compile all sources (py_compile)
+        run: python -m py_compile $(find src tools -name '*.py')
+
+      - name: Run test suite (warnings as errors)
+        run: >-
+          python -W error -m unittest discover
+          -s src/backport_delta/tests -p 'test_*.py' -v
+
+      - name: Smoke + determinism + node --check (offline, no PR code)
+        run: PYTHONPATH=src python tools/ci_smoke.py
+
+      - name: CLI smoke (help + build-index on committed site tree)
+        run: |
+          backport-delta --help
+          backport-delta build-index --root site --no-timestamp
