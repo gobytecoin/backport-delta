@@ -1,8 +1,15 @@
-# backport-delta
+# backport-delta — internal notes
+
+> **Note:** This file preserves the original package README from the source
+> implementation for its design commentary and *deliberate-deviation* notes
+> (see the final section). Authoritative install/usage/test instructions for
+> this standalone repository live in the root [`README.md`](../README.md); where
+> paths below say `scripts/` read `src/` and where they say
+> `designs/backport-diff-visualizer/` read `docs/backport-diff-visualizer/`.
 
 Deterministic **diff-of-diffs** generator + static report renderer for
 Bitcoin Core → Dash Core backports. Stage-1/MVP implementation of the design
-package in `designs/backport-diff-visualizer/`.
+package in `docs/backport-diff-visualizer/`.
 
 For each commit in a backport PR it answers one question — *"where does the
 Dash patch differ from the upstream patch, and is each difference an adaptation
@@ -148,7 +155,7 @@ deterministic interpretation was chosen and documented here and in code:
 5. **Internal upstream merge grep** uses a portable POSIX-ERE anchor
    (`#N([^0-9]|$)`) because macOS git's ERE lacks `\b`; the reviewer-facing
    `resolution_command` string keeps the design's `\b` form.
-6. **The PR #50 example manifest** (`designs/.../examples/manifest.pr50.json`)
+6. **The PR #50 example manifest** (`docs/.../examples/manifest.pr50.json`)
    cannot be regenerated offline — its upstream merge SHAs were not resolvable
    in the design session (`merge_sha:null`, `verified:false`). It is used here
    as a renderer/validator fixture; the byte-golden coverage instead uses
