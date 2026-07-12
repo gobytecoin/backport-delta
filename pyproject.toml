@@ -21,8 +21,8 @@ classifiers = [
 dependencies = []
 
 [project.urls]
-Homepage = "https://github.com/PastaPastaPasta/backport-delta"
-Source = "https://github.com/PastaPastaPasta/backport-delta"
+Homepage = "https://github.com/thepastaclaw/backport-delta"
+Source = "https://github.com/thepastaclaw/backport-delta"
 
 [project.scripts]
 backport-delta = "backport_delta.cli:main"
