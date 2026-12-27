@@ -10,7 +10,7 @@ difference repeated and are disambiguated by an appended ``#2``/``#3`` ordinal.
 from __future__ import annotations
 
 import hashlib
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Union
 
 
 def raw_signature(removed: Optional[List[str]], added: Optional[List[str]]) -> str:
@@ -34,7 +34,7 @@ def file_pair_key(upstream_path: Optional[str], dash_path: Optional[str]) -> str
 
 def compute_base_id(
     schema_version: str,
-    upstream_pr: Optional[int],
+    upstream_pr: Optional[Union[int, str]],
     role: str,
     upstream_path: Optional[str],
     dash_path: Optional[str],

@@ -1,4 +1,4 @@
-"""backport-delta — deterministic diff-of-diffs generator for Bitcoin->Dash backports.
+"""backport-delta — deterministic diff-of-diffs generator for upstream backports.
 
 Stage-1 CLI + static renderer. Stdlib-only (DESIGN §7/D10). See README.md.
 """

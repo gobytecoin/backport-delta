@@ -20,7 +20,7 @@ def _make_report(root):
         dpath, bpath, head, base = build_fixture(fixture_root)
         rc = main([
             "report", "PastaPastaPasta/dash#50",
-            "--dash-mirror", dpath, "--bitcoin-mirror", bpath,
+            "--target-mirror", dpath, "--upstream-mirror", bpath,
             "--head", head, "--base", base, "--base-branch", "develop",
             "--out", root, "--generated-at", "2020-01-01T00:00:00Z",
             "--generator-version", "fixture/test",
@@ -55,6 +55,7 @@ class TestSiteIndex(unittest.TestCase):
         out = build_index(self.root, generated_at="2020-01-02T00:00:00Z")
         self.assertEqual(out, os.path.join(self.root, "index.html"))
         html = Path(out).read_text(encoding="utf-8")
+        self.assertIn("Deterministic Dash Core → GoByte Core", html)
         # Exact head SHA is present and linked report path resolves on disk.
         self.assertIn(self.head, html)
         self.assertIn("PastaPastaPasta/dash", html)

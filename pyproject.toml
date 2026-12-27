@@ -5,12 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "backport-delta"
 version = "0.1.0"
-description = "Deterministic diff-of-diffs generator + static report renderer for Bitcoin Core -> Dash Core backports"
+description = "Deterministic diff-of-diffs generator + static report renderer for Dash Core -> GoByte Core backports"
 readme = "README.md"
 requires-python = ">=3.8"
 license = { file = "LICENSE" }
 authors = [{ name = "backport-delta contributors" }]
-keywords = ["bitcoin", "dash", "backport", "diff", "code-review"]
+keywords = ["gobyte", "dash", "backport", "diff", "code-review"]
 classifiers = [
     "Programming Language :: Python :: 3",
     "License :: OSI Approved :: MIT License",

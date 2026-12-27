@@ -139,7 +139,7 @@ Same inputs ⇒ byte-identical file.
       "additionalProperties": false,
       "required": ["key", "state", "commits"],
       "properties": {
-        "key": { "type": "string", "description": "\"bitcoin#NNNNN\" or \"unmapped:<dash-sha12>\"" },
+        "key": { "type": "string", "description": "\"bitcoin#NNNNN\", \"dash#NNNNN\", \"dash:<sha12>\", or \"unmapped:<target-sha12>\"" },
         "state": { "enum": ["ok", "unmapped", "upstream-unresolved"] },
         "upstream_pr": { "type": "integer" },
         "upstream_title": { "type": "string" },
@@ -150,7 +150,7 @@ Same inputs ⇒ byte-identical file.
           "properties": {
             "merge_sha": { "type": ["string", "null"], "pattern": "^[0-9a-f]{40}$" },
             "merge_parent1": { "type": ["string", "null"], "pattern": "^[0-9a-f]{40}$" },
-            "resolution_method": { "enum": ["merge-log-grep", "trailer-sha", "unresolved"] },
+            "resolution_method": { "enum": ["merge-log-grep", "trailer-sha", "commit-sha", "unresolved"], "description": "commit-sha is a Dash upstream commit referenced directly in a GoByte backport subject or body" },
             "resolution_command": { "type": "string", "description": "exact command a reviewer can rerun" },
             "verified": { "type": "boolean", "description": "false ⇒ UI shows an amber 'unverified upstream SHA' badge; provenance not yet confirmed against a bitcoin mirror" },
             "candidates": { "type": "array", "items": { "type": "string" }, "description": "present when unresolved: the 0 or 2+ SHAs found" }

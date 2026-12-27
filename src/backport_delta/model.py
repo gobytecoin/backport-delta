@@ -31,7 +31,7 @@ class ChangeBlock:
 
 @dataclass
 class FilePatch:
-    """One file's worth of change on a single side (upstream or dash)."""
+    """One file's worth of change on a single side (upstream or target)."""
 
     old_path: Optional[str]
     new_path: Optional[str]
@@ -61,14 +61,16 @@ class MappingEvidenceItem:
 
 @dataclass
 class Group:
-    """A resolved (or unresolved) mapping unit: one upstream PR effect vs. its
-    Dash commit(s)."""
+    """A resolved (or unresolved) upstream PR/commit effect vs. target commits."""
 
     key: str
     state: str  # ok | unmapped | upstream-unresolved
     commits: List[Commit] = field(default_factory=list)
     roles: List[str] = field(default_factory=list)  # parallel to commits
     upstream_pr: Optional[int] = None
+    upstream_sha: Optional[str] = None
+    upstream_repo: str = "bitcoin/bitcoin"
+    upstream_branch: str = "master"
     upstream_title: Optional[str] = None
     mapping_evidence: List[MappingEvidenceItem] = field(default_factory=list)
     # upstream resolution
