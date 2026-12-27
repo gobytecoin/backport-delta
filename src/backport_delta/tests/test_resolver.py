@@ -1,7 +1,7 @@
 import unittest
 
 from backport_delta.model import Commit
-from backport_delta.resolver import resolve_groups
+from backport_delta.resolver import resolve_groups, resolve_upstream
 
 
 def C(sha, subject, message=None):
@@ -79,6 +79,74 @@ class TestResolver(unittest.TestCase):
         # subject has no bitcoin# ref, so falls to body parse
         g = resolve_groups([C("222222222222", "backport: adapt tests", msg)])
         self.assertEqual(g[0].key, "bitcoin#40404")
+
+    def test_dash_backport_inside_target_merge_and_supplement(self):
+        commits = [
+            C("333333333333", "Merge #202: backport: Dash #7352 (difficulty)"),
+            C("444444444444", "backport: partial Dash #7352 (follow-up)"),
+        ]
+        groups = resolve_groups(commits, "dashpay/dash", "develop")
+        self.assertEqual(len(groups), 1)
+        self.assertEqual(groups[0].key, "dash#7352")
+        self.assertEqual(groups[0].roles, ["primary", "supplement"])
+        self.assertIn("Merge dashpay/dash#7352", groups[0].resolution_command)
+        self.assertTrue(groups[0].resolution_command.endswith(" develop"))
+
+    def test_dash_fully_qualified_reference(self):
+        groups = resolve_groups(
+            [C("555555555555", "Merge dashpay/dash#8617: translations")],
+            "dashpay/dash", "develop",
+        )
+        self.assertEqual(groups[0].key, "dash#8617")
+        self.assertEqual(groups[0].state, "ok")
+
+    def test_multiple_dash_pr_references_are_not_guessed(self):
+        groups = resolve_groups(
+            [C("666666666666", "Merge #202: backport: Dash #7352, #8587")],
+            "dashpay/dash", "develop",
+        )
+        self.assertEqual(groups[0].state, "unmapped")
+
+    def test_dash_upstream_resolution_uses_dash_repo(self):
+        group = resolve_groups(
+            [C("777777777777", "backport: Dash #8617")],
+            "dashpay/dash", "develop",
+        )[0]
+
+        class Upstream:
+            def find_merge_commits(self, pr, branch, upstream_repo):
+                self.lookup = (pr, branch, upstream_repo)
+                return ["a" * 40]
+
+            def parent(self, sha, n):
+                return "b" * 40
+
+            def commit_subject(self, sha):
+                return "Merge dashpay/dash#8617: translations"
+
+        repo = Upstream()
+        resolve_upstream(group, repo, "develop")
+        self.assertEqual(repo.lookup, (8617, "develop", "dashpay/dash"))
+        self.assertEqual(group.upstream_title, "translations")
+        self.assertTrue(group.upstream_verified)
+
+    def test_dash_sha_trailer_is_supported(self):
+        sha = "a" * 40
+        group = resolve_groups(
+            [C("888888888888", "backport: import commit",
+               f"backport: import commit\n\nBackport-Of: {sha}\n")],
+            "dashpay/dash", "develop",
+        )[0]
+        self.assertEqual(group.upstream_sha, sha)
+        self.assertEqual(group.resolution_method, "trailer-sha")
+
+    def test_dash_pr_and_sha_body_references_are_ambiguous(self):
+        group = resolve_groups(
+            [C("999999999999", "backport: import",
+               "backport: import\n\nDash #7352 plus Dash deadbee\n")],
+            "dashpay/dash", "develop",
+        )[0]
+        self.assertEqual(group.state, "unmapped")
 
 
 if __name__ == "__main__":

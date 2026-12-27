@@ -23,5 +23,13 @@ DEFAULT_MATCHER = {
 }
 
 
-def default_matcher() -> dict:
-    return copy.deepcopy(DEFAULT_MATCHER)
+def default_matcher(upstream_repo: str = "bitcoin/bitcoin",
+                    target_repo: str = "dashpay/dash") -> dict:
+    matcher = copy.deepcopy(DEFAULT_MATCHER)
+    if upstream_repo == "dashpay/dash" and target_repo == "gobytecoin/gobyte":
+        matcher["token_map_version"] = "bd-tokenmap/gobyte-1"
+        matcher["token_map"] = [
+            {"from": "dashd", "to": "gobyted"},
+            {"from": "Dash Core", "to": "GoByte Core"},
+        ]
+    return matcher

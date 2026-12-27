@@ -1,10 +1,11 @@
 # backport-delta
 
 Deterministic **diff-of-diffs** generator + static report renderer for
-Bitcoin Core → Dash Core backports.
+Dash Core → GoByte Core backports. Existing Bitcoin Core → Dash Core reports
+and CLI options remain supported.
 
 For each commit in a backport PR it answers one question — *"where does the
-Dash patch differ from the upstream patch, and is each difference an adaptation
+GoByte patch differ from the upstream patch, and is each difference an adaptation
 or a mistake?"* — by producing an **immutable, shareable, byte-reproducible**
 manifest of the deterministic differences, plus a self-contained, accessible,
 fully offline HTML report. Semantic judgments live in a separate, removable
@@ -39,12 +40,20 @@ PYTHONPATH=src python3 -m backport_delta --help
 ### Generate a report (online)
 
 ```sh
-backport-delta report PastaPastaPasta/dash#50 --out site
+backport-delta report gobytecoin/gobyte#<PR> --out site
 ```
 
 Fetches the PR head ref + required upstream objects into local bare mirrors
 (git transport only), computes the manifest, and writes an **immutable per-head**
 report tree:
+
+The GoByte defaults are upstream `dashpay/dash` on `develop`, target
+`gobytecoin/gobyte` (whose PR base branch is read from GitHub), and a
+`dashd` → `gobyted` / `Dash Core` → `GoByte Core` normalization map.
+The resolver recognizes GoByte's `Dash #PR`, `dashpay/dash#PR`, and `Dash <commit-sha>`
+references. Other target repositories retain the previous Bitcoin Core → Dash defaults.
+GoByte reports preserve the `bd-manifest/1` wire format, including its legacy
+`dash_path` and `dash-only` target-side field/class names.
 
 ```
 site/<owner>-<repo>/pr-<n>/<head-sha>/manifest.json   # canonical evidence
@@ -57,10 +66,15 @@ site/<owner>-<repo>/pr-<n>/index.json                 # head/revision index
 Useful for CI, tests, and air-gapped review:
 
 ```sh
-backport-delta report PastaPastaPasta/dash#50 --out site \
-  --dash-mirror /path/to/dash.git --bitcoin-mirror /path/to/bitcoin.git \
+backport-delta report gobytecoin/gobyte#<PR> --out site \
+  --target-mirror /path/to/gobyte.git --upstream-mirror /path/to/dash.git \
+  --upstream-repo dashpay/dash --upstream-branch develop \
   --head <40-hex> --base <base-sha> --base-branch develop
 ```
+
+`--dash-mirror` and `--bitcoin-mirror` remain aliases for the old target and
+upstream mirror options. To override the inferred upstream, pass
+`--upstream-repo <owner/repo> --upstream-branch <branch>`.
 
 ### Build the static landing index
 
@@ -112,7 +126,7 @@ network, no external fonts/scripts/styles.
 | Module | Responsibility |
 |---|---|
 | `gitutil.py` | Hardened read-only git plumbing + remote allowlist |
-| `resolver.py` | commit → upstream-PR mapping (trailer/subject/body; ambiguity ⇒ unmapped); PR → merge commit |
+| `resolver.py` | commit → upstream-PR mapping for Dash and Bitcoin histories (trailer/subject/body; ambiguity ⇒ unmapped); PR → merge commit |
 | `extractor.py` | `git diff-tree -p` → file/hunk/change-block structures; binary/oversize (E5) |
 | `normalize.py` | raw + normalized profiles; per-group-gated upstream token map |
 | `matcher.py` | file/hunk pairing, rational scoring, classification, intraline ops |
@@ -139,7 +153,7 @@ Equivalently, after `pip install -e .`:
 python3 -W error -m unittest discover -s src/backport_delta/tests -p 'test_*.py'
 ```
 
-Covers: normalization, extractor parsing, resolver precedence/ambiguity,
+Covers: normalization, extractor parsing, Dash/Bitcoin resolver precedence and ambiguity,
 matcher scoring/pairing/IDs, manifest invariants, annotation validation
 (incl. adversarial evidence-smuggling), renderer XSS/escaping, the static site
 index generator, a **byte-identical golden manifest** built from real synthetic
@@ -157,6 +171,13 @@ Regenerate the golden after an intentional matcher change with
 - [`.github/workflows/pages.yml`](.github/workflows/pages.yml) deploys the
   committed `site/` tree to GitHub Pages **from Actions** (no branch serving,
   no `pull_request_target`, least-privilege `pages: write` / `id-token: write`).
+
+The report website is intended to be served at
+[`https://gobytecoin.github.io/backport-delta/`](https://gobytecoin.github.io/backport-delta/).
+Enable **Settings → Pages → Build and deployment → GitHub Actions** once for
+the repository; after that, pushes to `main` that update `site/` deploy the
+static report index and generated reports. Generate a GoByte report with the
+`report` command above and commit its `site/` output for it to appear there.
 
 ## Scope
 

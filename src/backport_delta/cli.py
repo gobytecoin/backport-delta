@@ -3,7 +3,7 @@
 Subcommands:
 
 * ``report``  — generate a manifest + evidence-only static report (r1) for a
-  backport PR. Offline mode (``--dash-mirror``/``--bitcoin-mirror``/``--head``/
+  backport PR. Offline mode (``--target-mirror``/``--upstream-mirror``/``--head``/
   ``--base``) skips the network; online mode fetches via ``gh`` metadata +
   git transport (metadata only, never patch content — D7).
 * ``render``  — render an existing manifest (+ optional validated annotations)
@@ -23,6 +23,7 @@ import re
 import subprocess
 import sys
 from datetime import datetime, timezone
+from typing import Optional
 
 from . import __version__
 from .config import default_matcher
@@ -64,8 +65,20 @@ def _safe_repo_dir(slug: str) -> str:
     return slug.replace("/", "-").lower()
 
 
-def _load_matcher(path: str) -> dict:
-    m = default_matcher()
+def _upstream_defaults(target_repo: str, upstream_repo: Optional[str] = None,
+                       upstream_branch: Optional[str] = None):
+    repo = upstream_repo or (
+        "dashpay/dash" if target_repo.lower() == "gobytecoin/gobyte"
+        else "bitcoin/bitcoin"
+    )
+    branch = upstream_branch or (
+        "develop" if repo == "dashpay/dash" else "master"
+    )
+    return repo, branch
+
+
+def _load_matcher(path: str, upstream_repo: str, target_repo: str) -> dict:
+    m = default_matcher(upstream_repo, target_repo)
     if path:
         with open(path, encoding="utf-8") as fh:
             override = json.load(fh)
@@ -83,13 +96,16 @@ def cmd_report(args) -> int:
         print(f"error: target must be owner/repo#N, got {args.target!r}", file=sys.stderr)
         return 2
     slug, pr = m.group(1), int(m.group(2))
-    matcher = _load_matcher(args.token_map)
+    upstream_repo, upstream_branch = _upstream_defaults(
+        slug, args.upstream_repo, args.upstream_branch
+    )
+    matcher = _load_matcher(args.token_map, upstream_repo, slug)
     generated_at = args.generated_at or _now_iso()
     gen_version = args.generator_version or _tool_version()
 
-    if args.dash_mirror:
-        dash = GitRepo(args.dash_mirror)
-        bitcoin = GitRepo(args.bitcoin_mirror) if args.bitcoin_mirror else None
+    if args.target_mirror:
+        target = GitRepo(args.target_mirror)
+        upstream = GitRepo(args.upstream_mirror) if args.upstream_mirror else None
         head_sha = args.head
         base_branch = args.base_branch
         base_sha = args.base
@@ -99,8 +115,8 @@ def cmd_report(args) -> int:
             return 2
     else:
         try:
-            dash, bitcoin, head_sha, base_branch, base_sha = _fetch_online(
-                slug, pr, args.cache_dir, args.upstream_branch)
+            target, upstream, head_sha, base_branch, base_sha = _fetch_online(
+                slug, pr, args.cache_dir, upstream_repo, upstream_branch)
         except (GitError, RuntimeError) as e:
             print(f"error: fetch failed: {e}", file=sys.stderr)
             return 1
@@ -110,10 +126,11 @@ def cmd_report(args) -> int:
         return 2
 
     manifest = generate(
-        dash, bitcoin, slug, pr, head_sha, base_branch, base_sha,
+        target, upstream, slug, pr, head_sha, base_branch, base_sha,
         generated_at, gen_version, matcher,
-        upstream_branch=args.upstream_branch,
+        upstream_branch=upstream_branch,
         base_sha_status=("verified" if _SHA40.match(base_sha) else "abbreviated-as-recorded"),
+        upstream_repo=upstream_repo,
     )
 
     ok, errs = validate_manifest(manifest)
@@ -162,7 +179,7 @@ def _write_index_json(out_root, slug, pr, head_sha, generated_at):
         fh.write(canonical_json(data))
 
 
-def _fetch_online(slug, pr, cache_dir, upstream_branch):
+def _fetch_online(slug, pr, cache_dir, upstream_repo, upstream_branch):
     cache = cache_dir or os.path.expanduser("~/.cache/backport-delta/mirrors")
     meta = subprocess.run(
         ["gh", "api", f"repos/{slug}/pulls/{pr}"],
@@ -173,20 +190,20 @@ def _fetch_online(slug, pr, cache_dir, upstream_branch):
     base_branch = info["base"]["ref"]
     head_sha = info["head"]["sha"]
 
-    dash_dir = os.path.join(cache, _safe_repo_dir(slug) + ".git")
-    dash = GitRepo(dash_dir)
-    dash.init_bare()
-    dash.fetch(remote_url_for(slug), f"+refs/heads/{base_branch}:refs/heads/{base_branch}")
-    dash.fetch(remote_url_for(slug), f"+refs/pull/{pr}/head:refs/pull/{pr}/head")
+    target_dir = os.path.join(cache, _safe_repo_dir(slug) + ".git")
+    target = GitRepo(target_dir)
+    target.init_bare()
+    target.fetch(remote_url_for(slug), f"+refs/heads/{base_branch}:refs/heads/{base_branch}")
+    target.fetch(remote_url_for(slug), f"+refs/pull/{pr}/head:refs/pull/{pr}/head")
 
-    bitcoin_dir = os.path.join(cache, "bitcoin-bitcoin.git")
-    bitcoin = GitRepo(bitcoin_dir)
-    bitcoin.init_bare()
-    bitcoin.fetch(remote_url_for("bitcoin/bitcoin"),
+    upstream_dir = os.path.join(cache, _safe_repo_dir(upstream_repo) + ".git")
+    upstream = GitRepo(upstream_dir)
+    upstream.init_bare()
+    upstream.fetch(remote_url_for(upstream_repo),
                   f"+refs/heads/{upstream_branch}:refs/heads/{upstream_branch}")
 
-    base_sha = dash.merge_base(base_branch, head_sha)
-    return dash, bitcoin, head_sha, base_branch, base_sha
+    base_sha = target.merge_base(base_branch, head_sha)
+    return target, upstream, head_sha, base_branch, base_sha
 
 
 # ---------------------------------------------------------------------------
@@ -256,18 +273,23 @@ def cmd_build_index(args) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="backport-delta",
-                                description="Deterministic Bitcoin->Dash backport diff-of-diffs.")
+                                description="Deterministic upstream-to-target backport diff-of-diffs.")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     r = sub.add_parser("report", help="generate manifest + evidence-only report")
-    r.add_argument("target", help="owner/repo#PR, e.g. PastaPastaPasta/dash#50")
+    r.add_argument("target", help="owner/repo#PR, e.g. gobytecoin/gobyte#202")
     r.add_argument("--out", default="reports")
-    r.add_argument("--dash-mirror", help="offline: path to dash git mirror")
-    r.add_argument("--bitcoin-mirror", help="offline: path to bitcoin git mirror")
+    r.add_argument("--target-mirror", "--dash-mirror", dest="target_mirror",
+                   help="offline: path to target repository mirror")
+    r.add_argument("--upstream-mirror", "--bitcoin-mirror", dest="upstream_mirror",
+                   help="offline: path to upstream repository mirror")
     r.add_argument("--head", help="offline: 40-hex head SHA")
     r.add_argument("--base", help="offline: base SHA")
     r.add_argument("--base-branch", help="offline: base branch name")
-    r.add_argument("--upstream-branch", default="master")
+    r.add_argument("--upstream-repo", choices=("dashpay/dash", "bitcoin/bitcoin"),
+                   help="supported upstream repository (inferred from target by default)")
+    r.add_argument("--upstream-branch",
+                   help="upstream branch (GoByte defaults to develop)")
     r.add_argument("--cache-dir", help="mirror cache dir (online mode)")
     r.add_argument("--token-map", help="JSON file overriding matcher config")
     r.add_argument("--generated-at", help="override generated_at (determinism/testing)")

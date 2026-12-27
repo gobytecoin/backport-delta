@@ -23,18 +23,18 @@ class GenerateError(RuntimeError):
         self.detail = detail
 
 
-def _load_commits(dash: GitRepo, base_sha: str, head_sha: str) -> List[Commit]:
-    shas = dash.rev_list_first_parent(base_sha, head_sha)
+def _load_commits(target: GitRepo, base_sha: str, head_sha: str) -> List[Commit]:
+    shas = target.rev_list_first_parent(base_sha, head_sha)
     commits = []
     for sha in shas:
-        commits.append(Commit(sha=sha, subject=dash.commit_subject(sha),
-                              message=dash.commit_message(sha)))
+        commits.append(Commit(sha=sha, subject=target.commit_subject(sha),
+                              message=target.commit_message(sha)))
     return commits
 
 
 def generate(
-    dash: GitRepo,
-    bitcoin: Optional[GitRepo],
+    target: GitRepo,
+    upstream: Optional[GitRepo],
     repo_slug: str,
     pr: int,
     head_sha: str,
@@ -45,6 +45,7 @@ def generate(
     matcher: dict,
     upstream_branch: str = "master",
     base_sha_status: Optional[str] = None,
+    upstream_repo: str = "bitcoin/bitcoin",
 ) -> dict:
     """Produce a canonical manifest dict for one backport PR head."""
     source = {
@@ -60,30 +61,30 @@ def generate(
 
     # E3: a real merge commit inside the PR range breaks the linear-squash
     # assumption; refuse rather than silently mis-slice (no partial silence).
-    if dash.has_merge_in_range(base_sha, head_sha):
+    if target.has_merge_in_range(base_sha, head_sha):
         return build_manifest(source, generator, matcher, [], generated_at,
                               run_state="error",
                               run_error=("E3", "merge commit inside PR range"))
 
     try:
-        commits = _load_commits(dash, base_sha, head_sha)
+        commits = _load_commits(target, base_sha, head_sha)
     except GitError as e:
         return build_manifest(source, generator, matcher, [], generated_at,
                               run_state="error", run_error=("E4", str(e)))
 
-    groups = resolve_groups(commits)
+    groups = resolve_groups(commits, upstream_repo, upstream_branch)
     order = [g.key for g in groups]
 
     extractions: List[GroupExtraction] = []
     any_bad = False
     for group in groups:
-        resolve_upstream(group, bitcoin, upstream_branch)
+        resolve_upstream(group, upstream, upstream_branch)
         if group.state != "ok":
             any_bad = True
             extractions.append((group, [], [], []))
             continue
         try:
-            ext = _extract_group(dash, bitcoin, group)
+            ext = _extract_group(target, upstream, group)
         except GitError as e:
             return build_manifest(source, generator, matcher, [], generated_at,
                                   run_state="error", run_error=("E4", str(e)))
@@ -94,21 +95,21 @@ def generate(
                           generated_at, run_state=run_state, group_order=order)
 
 
-def _extract_group(dash: GitRepo, bitcoin: Optional[GitRepo],
+def _extract_group(target: GitRepo, upstream: Optional[GitRepo],
                    group: Group) -> GroupExtraction:
     primary = group.commits[0]
-    primary_parent = dash.parent(primary.sha, 1)
-    dash_files = extract_side(dash, primary_parent, primary.sha)
+    primary_parent = target.parent(primary.sha, 1)
+    target_files = extract_side(target, primary_parent, primary.sha)
 
     upstream_files = []
-    if bitcoin is not None and group.merge_sha:
-        upstream_files = extract_side(bitcoin, group.merge_parent1, group.merge_sha)
+    if upstream is not None and group.merge_sha:
+        upstream_files = extract_side(upstream, group.merge_parent1, group.merge_sha)
 
     supplements: List[Tuple[str, list]] = []
     for commit, role in zip(group.commits[1:], group.roles[1:]):
         if role != "supplement":
             continue
-        supp_parent = dash.parent(commit.sha, 1)
-        supplements.append((commit.sha, extract_side(dash, supp_parent, commit.sha)))
+        supp_parent = target.parent(commit.sha, 1)
+        supplements.append((commit.sha, extract_side(target, supp_parent, commit.sha)))
 
-    return (group, upstream_files, dash_files, supplements)
+    return (group, upstream_files, target_files, supplements)

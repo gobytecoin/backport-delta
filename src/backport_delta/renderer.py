@@ -235,6 +235,19 @@ function copyOnClick(node, value){
   node.addEventListener('click', doCopy);
   node.addEventListener('keydown', function(ev){ if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();doCopy();} });
 }
+function targetName(){
+  var repo = String(M.source.repo||'').toLowerCase();
+  if (repo === 'gobytecoin/gobyte') return 'GoByte';
+  if (repo === 'dashpay/dash') return 'Dash';
+  var name = repo.split('/').pop()||'Target';
+  return name.charAt(0).toUpperCase()+name.slice(1);
+}
+function upstreamPrLabel(){
+  var g = M.groups.find(function(item){ return item.upstream_pr; });
+  if (g) return g.key.split('#')[0]+'#';
+  var shaGroup = M.groups.find(function(item){ return item.key.indexOf('dash:')===0; });
+  return shaGroup ? 'dash#' : 'upstream#';
+}
 
 var CLASSES = ['identical','different','upstream-only','dash-only','unmapped'];
 var COUNTKEY = {identical:'identical',different:'different','upstream-only':'upstream_only',
@@ -412,7 +425,7 @@ function renderGroupSummary(sec,key){
     a.setAttribute('aria-label','AI annotation');
     a.appendChild(el('span',null,'group summary ('+A.producer.name+'): '+s.summary_md));
     if (s.suggested_upstream_prs) s.suggested_upstream_prs.forEach(function(p){
-      a.appendChild(el('span','chip',' bitcoin#'+p)); });
+      a.appendChild(el('span','chip',' '+upstreamPrLabel()+p)); });
     sec.appendChild(a);
   });
 }
@@ -444,7 +457,8 @@ function renderCard(d){
 
   var cols = el('div','cols');
   cols.appendChild(renderCol('UPSTREAM', d.upstream_hunk, 'U', 'no upstream counterpart', d));
-  cols.appendChild(renderCol('DASH', d.dash_hunk, 'D', 'not in Dash patch', d));
+  cols.appendChild(renderCol(targetName().toUpperCase(), d.dash_hunk, 'D',
+    'not in '+targetName()+' patch', d));
   card.appendChild(cols);
 
   // overlay chips (disjoint code path, D6)
@@ -493,7 +507,7 @@ function renderOverlay(card, id){
     box.appendChild(det);
     if (a.refs) a.refs.forEach(function(r){ box.appendChild(el('span','chip',' '+r)); });
     if (a.suggested_upstream_prs) a.suggested_upstream_prs.forEach(function(p){
-      box.appendChild(el('span','chip',' bitcoin#'+p)); });
+      box.appendChild(el('span','chip',' '+upstreamPrLabel()+p)); });
     card.appendChild(box);
   });
 }

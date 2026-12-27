@@ -40,6 +40,7 @@ _HARDENING = [
 CANONICAL_REMOTES = (
     "https://github.com/bitcoin/bitcoin.git",
     "https://github.com/dashpay/dash.git",
+    "https://github.com/gobytecoin/gobyte.git",
 )
 
 _REPO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$")
@@ -183,8 +184,11 @@ class GitRepo:
                 pairs.append((k.strip(), v.strip()))
         return pairs
 
-    def find_merge_commits(self, pr_number: int, branch: str = "HEAD") -> List[str]:
-        """Upstream merge-log grep for ``Merge bitcoin/bitcoin#N`` (DESIGN §3.2.3).
+    def find_merge_commits(
+        self, pr_number: int, branch: str = "HEAD",
+        upstream_repo: str = "bitcoin/bitcoin",
+    ) -> List[str]:
+        """Find upstream merge commits for a PR number.
 
         Anchored, fixed PR-number match. Returns every matching merge SHA so
         the caller can enforce the exactly-one requirement (E1 otherwise).
@@ -193,10 +197,9 @@ class GitRepo:
         # number's end with a non-digit-or-EOL group (portable across
         # platforms; the reviewer-facing resolution_command still uses the
         # design's \b form).
-        patterns = [
-            rf"^Merge bitcoin/bitcoin#{pr_number}([^0-9]|$)",
-            rf"^Merge #{pr_number}([^0-9]|$)",
-        ]
+        patterns = [rf"^Merge {re.escape(upstream_repo)}#{pr_number}([^0-9]|$)"]
+        if upstream_repo == "bitcoin/bitcoin":
+            patterns.append(rf"^Merge #{pr_number}([^0-9]|$)")
         args = ["log", "--merges", "--first-parent", "--format=%H"]
         for p in patterns:
             args += ["--grep", p]

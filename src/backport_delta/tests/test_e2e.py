@@ -65,6 +65,33 @@ def run_generate(root):
                     default_matcher(), upstream_branch="master")
 
 
+def run_gobyte_generate(root, use_sha=False):
+    upstream = RepoBuilder(os.path.join(root, "dash-upstream"), branch="develop")
+    upstream_base = "void log_message() {\n}\n"
+    upstream.commit("initial", {"src/node.cpp": upstream_base})
+    upstream.checkout_new("pr7352")
+    upstream.commit("replace daemon name", {
+        "src/node.cpp": "void log_message() {\n    LogPrintf(\"Dash Core\");\n}\n"
+    })
+    upstream.checkout("develop")
+    upstream_sha = upstream.merge_no_ff(
+        "Merge dashpay/dash#7352: daemon naming", "pr7352"
+    )
+
+    target = RepoBuilder(os.path.join(root, "gobyte"), branch="develop")
+    target_base = target.commit("initial", {"src/node.cpp": upstream_base})
+    reference = f"Dash {upstream_sha[:12]}" if use_sha else "Dash #7352"
+    head = target.commit(f"backport: {reference}", {
+        "src/node.cpp": "void log_message() {\n    LogPrintf(\"GoByte Core\");\n}\n"
+    })
+    matcher = default_matcher("dashpay/dash", "gobytecoin/gobyte")
+    return generate(
+        GitRepo(target.path), GitRepo(upstream.path), "gobytecoin/gobyte", 202,
+        head, "develop", target_base, "2020-01-01T00:00:00Z", "fixture/test",
+        matcher, upstream_branch="develop", upstream_repo="dashpay/dash",
+    )
+
+
 class TestE2EGolden(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp()
@@ -118,6 +145,41 @@ class TestE2EGolden(unittest.TestCase):
                          "manifest diverged from golden (behavior change?)")
 
 
+class TestGoBytePort(unittest.TestCase):
+    def test_dash_upstream_and_gobyte_target_end_to_end(self):
+        root = tempfile.mkdtemp()
+        try:
+            manifest = run_gobyte_generate(root)
+            ok, errs = validate_manifest(manifest)
+            self.assertTrue(ok, f"invalid: {errs}")
+            self.assertEqual(manifest["source"]["repo"], "gobytecoin/gobyte")
+            group = manifest["groups"][0]
+            self.assertEqual(group["key"], "dash#7352")
+            self.assertTrue(group["upstream"]["verified"])
+            self.assertEqual(group["differences"][0]["class"], "identical")
+            self.assertFalse(group["differences"][0]["raw_equal"])
+            self.assertEqual(
+                group["differences"][0]["upstream_hunk"]["added_norm"],
+                [' LogPrintf("GoByte Core");'],
+            )
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_dash_commit_sha_reference_end_to_end(self):
+        root = tempfile.mkdtemp()
+        try:
+            manifest = run_gobyte_generate(root, use_sha=True)
+            ok, errs = validate_manifest(manifest)
+            self.assertTrue(ok, f"invalid: {errs}")
+            group = manifest["groups"][0]
+            self.assertTrue(group["key"].startswith("dash:"))
+            self.assertEqual(group["upstream"]["resolution_method"], "commit-sha")
+            self.assertTrue(group["upstream"]["verified"])
+            self.assertEqual(group["differences"][0]["class"], "identical")
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+
 class TestDeterminism(unittest.TestCase):
     def test_two_runs_byte_identical(self):
         r1 = tempfile.mkdtemp()
@@ -166,6 +228,7 @@ class TestEStates(unittest.TestCase):
             self.assertEqual(m["run"]["state"], "partial")
         finally:
             shutil.rmtree(root, ignore_errors=True)
+
 
     def test_binary_skipped(self):
         root = tempfile.mkdtemp()

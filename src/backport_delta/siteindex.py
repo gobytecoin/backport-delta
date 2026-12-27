@@ -287,7 +287,7 @@ def render_index_html(entries: List[dict], generated_at: Optional[str] = None) -
 <body>
 <header>
   <h1>backport-delta report index</h1>
-  <div class="muted">Deterministic Bitcoin Core → Dash Core backport diff-of-diffs reports.
+  <div class="muted">Deterministic Dash Core → GoByte Core backport diff-of-diffs reports.
   Each row pins one immutable per-head report.</div>
 </header>
 <main>

@@ -31,8 +31,8 @@ from .normalize import Normalizer
 GroupExtraction = Tuple[
     Group,
     List[FilePatch],                 # upstream primary files
-    List[FilePatch],                 # dash primary files
-    List[Tuple[str, List[FilePatch]]],  # supplements: (commit_sha, files)
+    List[FilePatch],                 # target primary files
+    List[Tuple[str, List[FilePatch]]],  # target supplements: (commit_sha, files)
 ]
 
 _CLASS_TO_COUNT_KEY = {
@@ -44,7 +44,7 @@ _CLASS_TO_COUNT_KEY = {
 }
 
 
-def _dash_command(sha: str, path: str) -> str:
+def _target_command(sha: str, path: str) -> str:
     return (
         f"git diff-tree -r -M --no-color --unified=3 -p {sha}^ {sha} -- {path}"
     )
@@ -56,10 +56,20 @@ def _upstream_command(group: Group, path: str) -> str:
         return (
             f"git diff-tree -r -M --no-color --unified=3 -p {m}^1 {m} -- {path}"
         )
+    if group.upstream_sha:
+        return (
+            f"git diff-tree -r -M --no-color --unified=3 -p "
+            f"{group.upstream_sha}^1 {group.upstream_sha} -- {path}"
+        )
     pr = group.upstream_pr
+    pattern = f"^Merge {group.upstream_repo}#{pr}\\b"
+    extra_pattern = (
+        f" --grep='^Merge #{pr}\\b'"
+        if group.upstream_repo == "bitcoin/bitcoin" else ""
+    )
     return (
-        f"M=$(git log --merges --first-parent "
-        f"--grep='^Merge bitcoin/bitcoin#{pr}\\b' --format=%H master); "
+        f"M=$(git log --merges --first-parent --grep='{pattern}'"
+        f"{extra_pattern} --format=%H {group.upstream_branch}); "
         f"git diff-tree -r -M --no-color --unified=3 -p $M^1 $M -- {path}"
     )
 
@@ -81,7 +91,8 @@ class _DiffBuilder:
     def _alloc(self, role, upath, dpath, ublock, dblock) -> str:
         base = compute_base_id(
             SCHEMA_VERSION,
-            self.group.upstream_pr,
+            (self.group.upstream_pr if self.group.upstream_pr is not None
+             else self.group.upstream_sha),
             role,
             upath,
             dpath,
@@ -106,7 +117,7 @@ class _DiffBuilder:
             "dash_hunk": hunk_dict(db, "D", self.norm),
             "provenance": {
                 "upstream_command": _upstream_command(self.group, upath),
-                "dash_command": _dash_command(dash_sha, dpath),
+                "dash_command": _target_command(dash_sha, dpath),
             },
         }
         if identical:
@@ -117,13 +128,12 @@ class _DiffBuilder:
 
     def add_upstream_only(self, role, upath, dpath, ub: ChangeBlock,
                           dash_sha: str):
-        # dash_command is required. Emit a genuine Dash-side inspection command
-        # rooted at the primary Dash SHA, even when the file has no Dash pairing
-        # (fall back to the upstream path to point reviewers at the same file).
+        # dash_command is required by bd-manifest/1. Emit a genuine target-side
+        # inspection command rooted at the primary target SHA.
         inspect_path = dpath or upath
         prov = {
             "upstream_command": _upstream_command(self.group, upath),
-            "dash_command": _dash_command(dash_sha, inspect_path),
+            "dash_command": _target_command(dash_sha, inspect_path),
         }
         self.diffs.append({
             "id": self._alloc(role, upath, dpath, ub, None),
@@ -143,7 +153,7 @@ class _DiffBuilder:
             "upstream_path": upath,
             "dash_path": dpath,
             "dash_hunk": hunk_dict(db, "D", self.norm),
-            "provenance": {"dash_command": _dash_command(dash_sha, dpath)},
+            "provenance": {"dash_command": _target_command(dash_sha, dpath)},
         })
 
 
@@ -219,7 +229,7 @@ def build_group_dict(
             add_file_record({
                 "upstream_path": None, "dash_path": fp.path,
                 "state": fp.state, "skip_reason": fp.skip_reason,
-                "inspect_command": _dash_command(primary_sha, fp.path or ""),
+                "inspect_command": _target_command(primary_sha, fp.path or ""),
             })
 
     pairs, uu, du = pair_files(u_ok, d_ok, [])
@@ -262,7 +272,7 @@ def build_group_dict(
                 add_file_record({
                     "upstream_path": None, "dash_path": fp.path,
                     "state": fp.state, "skip_reason": fp.skip_reason,
-                    "inspect_command": _dash_command(sha, fp.path or ""),
+                    "inspect_command": _target_command(sha, fp.path or ""),
                 })
                 continue
             add_file_record({"upstream_path": None, "dash_path": fp.path, "state": "ok"})
@@ -283,13 +293,14 @@ def build_group_dict(
     out = {
         "key": group.key,
         "state": "ok",
-        "upstream_pr": group.upstream_pr,
         "upstream": upstream,
         "commits": commits,
         "files": file_records,
         "differences": builder.diffs,
         "counts": counts,
     }
+    if group.upstream_pr is not None:
+        out["upstream_pr"] = group.upstream_pr
     if group.upstream_title:
         out["upstream_title"] = group.upstream_title
     return out
