@@ -156,10 +156,10 @@ class GitRepo:
         )
         return [ln for ln in out.splitlines() if ln]
 
-    def has_merge_in_range(self, base: str, head: str) -> bool:
-        """True if any commit in base..head has >1 parent (E3 guard)."""
+    def merge_commits_in_range(self, base: str, head: str) -> List[str]:
+        """Return merge commits reachable from head but not base."""
         out = self.run(["rev-list", "--merges", f"{base}..{head}"])
-        return bool(out.strip())
+        return [ln for ln in out.splitlines() if ln]
 
     def parse_trailers(self, message: str) -> List[Tuple[str, str]]:
         """Return (key, value) trailer pairs via git-interpret-trailers."""
@@ -188,24 +188,53 @@ class GitRepo:
         self, pr_number: int, branch: str = "HEAD",
         upstream_repo: str = "bitcoin/bitcoin",
     ) -> List[str]:
-        """Find upstream merge commits for a PR number.
+        """Find upstream PR commits for a PR number.
 
-        Anchored, fixed PR-number match. Returns every matching merge SHA so
-        the caller can enforce the exactly-one requirement (E1 otherwise).
+        Bitcoin PRs are matched to merge commits. Dash history also contains
+        squash commits whose subjects end in ``(#N)``. Return every matching
+        SHA so the caller can enforce the exactly-one requirement (E1).
         """
         # POSIX ERE (git's --extended-regexp) has no \b, so anchor the PR
         # number's end with a non-digit-or-EOL group (portable across
         # platforms; the reviewer-facing resolution_command still uses the
         # design's \b form).
         patterns = [rf"^Merge {re.escape(upstream_repo)}#{pr_number}([^0-9]|$)"]
+        squash_pattern = None
+        if upstream_repo == "dashpay/dash":
+            patterns.extend([
+                rf"^Merge #{pr_number}([^0-9]|$)",
+                rf"^Merge pull request #{pr_number}([^0-9]|$)",
+            ])
+            squash_pattern = rf".*\(#{pr_number}\)$"
+            patterns.append(squash_pattern)
         if upstream_repo == "bitcoin/bitcoin":
             patterns.append(rf"^Merge #{pr_number}([^0-9]|$)")
-        args = ["log", "--merges", "--first-parent", "--format=%H"]
+        args = ["log", "--first-parent", "--format=%H%x00%s"]
+        if upstream_repo != "dashpay/dash":
+            args.insert(1, "--merges")
         for p in patterns:
             args += ["--grep", p]
         args += ["--extended-regexp", branch]
         out = self.run(args, check=False)
-        return [ln for ln in out.splitlines() if ln]
+        subject_patterns = [
+            re.compile(rf"^Merge {re.escape(upstream_repo)}#{pr_number}([^0-9]|$)")
+        ]
+        if upstream_repo == "dashpay/dash":
+            subject_patterns.extend([
+                re.compile(rf"^Merge #{pr_number}([^0-9]|$)"),
+                re.compile(rf"^Merge pull request #{pr_number}([^0-9]|$)"),
+                re.compile(squash_pattern),
+            ])
+        elif upstream_repo == "bitcoin/bitcoin":
+            subject_patterns.append(
+                re.compile(rf"^Merge #{pr_number}([^0-9]|$)")
+            )
+        matches = []
+        for line in out.splitlines():
+            sha, separator, subject = line.partition("\0")
+            if separator and any(p.search(subject) for p in subject_patterns):
+                matches.append(sha)
+        return matches
 
     def commit_title_for_merge(self, sha: str) -> str:
         return self.commit_subject(sha)

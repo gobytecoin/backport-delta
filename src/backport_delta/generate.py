@@ -7,7 +7,7 @@ hardened :class:`GitRepo`).
 
 from __future__ import annotations
 
-from typing import List, Optional, Tuple
+from typing import List, Optional, Set, Tuple
 
 from .build import GroupExtraction, build_manifest
 from .extractor import extract_side
@@ -23,10 +23,13 @@ class GenerateError(RuntimeError):
         self.detail = detail
 
 
-def _load_commits(target: GitRepo, base_sha: str, head_sha: str) -> List[Commit]:
+def _load_commits(target: GitRepo, base_sha: str, head_sha: str,
+                  ignored_merges: Optional[Set[str]] = None) -> List[Commit]:
     shas = target.rev_list_first_parent(base_sha, head_sha)
     commits = []
     for sha in shas:
+        if ignored_merges and sha in ignored_merges:
+            continue
         commits.append(Commit(sha=sha, subject=target.commit_subject(sha),
                               message=target.commit_message(sha)))
     return commits
@@ -59,15 +62,29 @@ def generate(
         source["base_sha_status"] = base_sha_status
     generator = {"version": generator_version}
 
-    # E3: a real merge commit inside the PR range breaks the linear-squash
-    # assumption; refuse rather than silently mis-slice (no partial silence).
-    if target.has_merge_in_range(base_sha, head_sha):
-        return build_manifest(source, generator, matcher, [], generated_at,
-                              run_state="error",
-                              run_error=("E3", "merge commit inside PR range"))
+    # E3: refuse internal merges, but ignore a merge that only brings the
+    # target base branch into the PR head.
+    sync_merges = set()
+    for merge_sha in target.merge_commits_in_range(base_sha, head_sha):
+        second_parent = target.parent(merge_sha, 2)
+        if second_parent == base_sha:
+            sync_merges.add(merge_sha)
+            continue
+        try:
+            second_parent_is_base = (
+                target.merge_base(second_parent, base_branch) == second_parent
+            )
+        except GitError:
+            second_parent_is_base = False
+        if second_parent_is_base:
+            sync_merges.add(merge_sha)
+        else:
+            return build_manifest(source, generator, matcher, [], generated_at,
+                                  run_state="error",
+                                  run_error=("E3", "merge commit inside PR range"))
 
     try:
-        commits = _load_commits(target, base_sha, head_sha)
+        commits = _load_commits(target, base_sha, head_sha, sync_merges)
     except GitError as e:
         return build_manifest(source, generator, matcher, [], generated_at,
                               run_state="error", run_error=("E4", str(e)))

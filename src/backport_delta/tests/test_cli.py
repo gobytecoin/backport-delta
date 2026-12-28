@@ -4,8 +4,10 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
-from backport_delta.cli import main
+from backport_delta.cli import _fetch_online, main
 from backport_delta.tests.test_e2e import build_fixture
 
 _REPO = Path(__file__).resolve().parents[3]
@@ -35,6 +37,66 @@ class TestReportOffline(unittest.TestCase):
             self.assertEqual(data["heads"][0]["sha"], head)
         finally:
             shutil.rmtree(root, ignore_errors=True)
+
+
+class TestReportOnlineBaseSelection(unittest.TestCase):
+    class FakeRepo:
+        def __init__(self):
+            self.parent_calls = []
+            self.merge_base_calls = []
+
+        def init_bare(self):
+            pass
+
+        def fetch(self, remote, refspec):
+            pass
+
+        def parent(self, sha, n):
+            self.parent_calls.append((sha, n))
+            return "a" * 40
+
+        def merge_base(self, left, right):
+            self.merge_base_calls.append((left, right))
+            return "b" * 40
+
+    def _fetch(self, metadata):
+        target = self.FakeRepo()
+        upstream = self.FakeRepo()
+        result = SimpleNamespace(
+            returncode=0, stdout=json.dumps(metadata), stderr=""
+        )
+        with patch("backport_delta.cli.subprocess.run", return_value=result), \
+                patch("backport_delta.cli.GitRepo", side_effect=[target, upstream]):
+            repos = _fetch_online(
+                "gobytecoin/gobyte", 229, "/tmp/cache",
+                "dashpay/dash", "develop",
+            )
+        return target, repos
+
+    def test_merged_pr_uses_pre_merge_parent_as_base_reference(self):
+        head = "c" * 40
+        merge = "d" * 40
+        target, repos = self._fetch({
+            "base": {"ref": "develop", "sha": "e" * 40},
+            "head": {"sha": head},
+            "merged_at": "2026-12-27T16:51:11Z",
+            "merge_commit_sha": merge,
+        })
+        self.assertEqual(repos[2:], (head, "develop", "b" * 40))
+        self.assertEqual(target.parent_calls, [(merge, 1)])
+        self.assertEqual(target.merge_base_calls, [("a" * 40, head)])
+
+    def test_open_pr_uses_current_base_branch_merge_base(self):
+        head = "c" * 40
+        target, repos = self._fetch({
+            "base": {"ref": "develop", "sha": "e" * 40},
+            "head": {"sha": head},
+            "merged_at": None,
+            "merge_commit_sha": None,
+        })
+        self.assertEqual(repos[2:], (head, "develop", "b" * 40))
+        self.assertEqual(target.parent_calls, [])
+        self.assertEqual(target.merge_base_calls, [("develop", head)])
 
 
 class TestRenderCli(unittest.TestCase):
