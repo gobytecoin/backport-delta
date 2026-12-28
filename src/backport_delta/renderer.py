@@ -45,6 +45,17 @@ def _sha256_b64(s: str) -> str:
     return base64.b64encode(hashlib.sha256(s.encode("utf-8")).digest()).decode("ascii")
 
 
+def target_name(repo: Optional[str]) -> str:
+    """Return the target's display name, preserving product branding."""
+    slug = str(repo or "").lower()
+    if slug == "gobytecoin/gobyte":
+        return "GoByte"
+    if slug == "dashpay/dash":
+        return "Dash"
+    name = slug.rsplit("/", 1)[-1] or "target"
+    return name[0].upper() + name[1:]
+
+
 def render_html(
     manifest: dict,
     annotations: Optional[dict] = None,
@@ -119,8 +130,11 @@ def render_html(
 """
     # overlay_status is passed to JS via a data attribute-free channel: embed as
     # a tiny JSON island too (keeps the app's data sources uniform & escaped).
-    status_island = _json_island({"overlay_status": overlay_status,
-                                  "overlay_present": overlay_present})
+    status_island = _json_island({
+        "overlay_status": overlay_status,
+        "overlay_present": overlay_present,
+        "target_only_label": target_name(src.get("repo")) + "-only",
+    })
     doc = doc.replace(
         '<script type="application/json" id="bd-annotations">',
         f'<script type="application/json" id="bd-status">{status_island}</script>\n'
@@ -248,6 +262,9 @@ function upstreamPrLabel(){
   var shaGroup = M.groups.find(function(item){ return item.key.indexOf('dash:')===0; });
   return shaGroup ? 'dash#' : 'upstream#';
 }
+function classLabel(c){
+  return c==='dash-only' ? statusData.target_only_label : c;
+}
 
 var CLASSES = ['identical','different','upstream-only','dash-only','unmapped'];
 var COUNTKEY = {identical:'identical',different:'different','upstream-only':'upstream_only',
@@ -275,7 +292,7 @@ function renderSummary(){
   var s = document.getElementById('summary'); s.textContent='';
   CLASSES.forEach(function(c,i){
     var n = M.summary.counts[COUNTKEY[c]];
-    var b = el('button','chip '+c, (i+1)+' · '+n+' '+c);
+    var b = el('button','chip '+c, (i+1)+' · '+n+' '+classLabel(c));
     b.setAttribute('aria-pressed','false');
     b.setAttribute('type','button');
     b.addEventListener('click', function(){ toggleFilter(c,b); });
@@ -433,11 +450,11 @@ function renderGroupSummary(sec,key){
 // -- difference card (EVIDENCE path; overlay handled by renderOverlay) --
 function renderCard(d){
   var card = el('section','card '+d['class']); card.tabIndex=0; card.dataset.card='1';
-  card.setAttribute('aria-label', d['class']+' difference '+d.id);
+  card.setAttribute('aria-label', classLabel(d['class'])+' difference '+d.id);
   var head = el('div','card-head');
   var idc = el('code',null,d.id); idc.tabIndex=0; idc.title='click to copy difference id';
   copyOnClick(idc,d.id); head.appendChild(idc);
-  head.appendChild(el('span','cls',d['class']));
+  head.appendChild(el('span','cls',classLabel(d['class'])));
   if (d.score) head.appendChild(el('span',null,'score '+d.score));
   if (d['class']==='identical' && d.raw_equal===false)
     head.appendChild(el('span','badge-approx','≈ normalized match'));

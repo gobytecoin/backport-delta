@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-y96OL36VPCQbTjMWp+W7+W2Qf2EOoa2xjYfEV12VJgo='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-QX11EfwiEk2cLdkBV/zyvjISidQBcltOe+C25sVFXrk='; img-src data:; base-uri 'none'; form-action 'none'">
 <title>backport-delta · gobytecoin/gobyte · PR #145</title>
 <style>
 :root{--bg:#fff;--fg:#1a1a1a;--muted:#666;--line:#ddd;--card:#fafafa;
@@ -96,7 +96,7 @@ details>summary{cursor:pointer}
 <footer id="footer"></footer>
 <div id="help" hidden role="dialog" aria-modal="true" aria-label="Keyboard help"></div>
 <script type="application/json" id="bd-manifest">{"generator":{"version":"ae4fd6284edc59ace8f98117cd69975273e8e8bd"},"groups":[{"commits":[{"role":"primary","sha":"fd4d9083358358ccb27866dcb0597d253affa425","subject":"backport: Dash #6924"}],"counts":{"dash_only":2,"different":0,"identical":0,"unmapped":0,"upstream_only":2},"differences":[{"class":"upstream-only","dash_path":null,"id":"bd1:c26f54796c8c5f5d","provenance":{"dash_command":"git diff-tree -r -M --no-color --unified=3 -p fd4d9083358358ccb27866dcb0597d253affa425^ fd4d9083358358ccb27866dcb0597d253affa425 -- src/chainlock/chainlock.cpp","upstream_command":"git diff-tree -r -M --no-color --unified=3 -p be4a71cb23d77cf46d24b1fd6c83f54fd345698b^1 be4a71cb23d77cf46d24b1fd6c83f54fd345698b -- src/chainlock/chainlock.cpp"},"role":"primary","upstream_hunk":{"added_norm":[" // no need to process older/same CLSIGs"],"added_raw":["            // no need to process older/same CLSIGs"],"context_after":["            return {};","        }","    }"],"context_before":["        }","","        if (!bestChainLock.IsNull() && clsig.getHeight() <= bestChainLock.getHeight()) {"],"header":"@@ -135,7 +135,7 @@ MessageProcessingResult CChainLocksHandler::ProcessNewChainLock(const NodeId fro","removed_norm":[" // no need to process/relay older CLSIGs"],"removed_raw":["            // no need to process/relay older CLSIGs"]},"upstream_path":"src/chainlock/chainlock.cpp"},{"class":"upstream-only","dash_path":null,"id":"bd1:13ff86fc77fa5c9d","provenance":{"dash_command":"git diff-tree -r -M --no-color --unified=3 -p fd4d9083358358ccb27866dcb0597d253affa425^ fd4d9083358358ccb27866dcb0597d253affa425 -- src/chainlock/chainlock.cpp","upstream_command":"git diff-tree -r -M --no-color --unified=3 -p be4a71cb23d77cf46d24b1fd6c83f54fd345698b^1 be4a71cb23d77cf46d24b1fd6c83f54fd345698b -- src/chainlock/chainlock.cpp"},"role":"primary","upstream_hunk":{"added_norm":[" // newer chainlock could be processed via another thread while we were not holding the lock, re-verify"," if (!bestChainLock.IsNull() && clsig.getHeight() <= bestChainLock.getHeight()) {"," // no need to process older/same CLSIGs"," return {};"," }"],"added_raw":["        // newer chainlock could be processed via another thread while we were not holding the lock, re-verify","        if (!bestChainLock.IsNull() && clsig.getHeight() <= bestChainLock.getHeight()) {","            // no need to process older/same CLSIGs","            return {};","        }"],"context_after":["        bestChainLockHash = hash;","        bestChainLock = clsig;",""],"context_before":["","    {","        LOCK(cs);"],"header":"@@ -154,6 +154,11 @@ MessageProcessingResult CChainLocksHandler::ProcessNewChainLock(const NodeId fro","removed_raw":[]},"upstream_path":"src/chainlock/chainlock.cpp"},{"class":"dash-only","dash_hunk":{"added_norm":[" // no need to process older/same CLSIGs"],"added_raw":["            // no need to process older/same CLSIGs"],"context_after":["            return;","        }","    }"],"context_before":["        }","","        if (!bestChainLock.IsNull() && clsig.nHeight <= bestChainLock.nHeight) {"],"header":"@@ -122,7 +122,7 @@ void CChainLocksHandler::ProcessNewChainLock(const NodeId from, const llmq::CCha","removed_norm":[" // no need to process/relay older CLSIGs"],"removed_raw":["            // no need to process/relay older CLSIGs"]},"dash_path":"src/llmq/quorums_chainlocks.cpp","id":"bd1:2e73b83b08e3890a","provenance":{"dash_command":"git diff-tree -r -M --no-color --unified=3 -p fd4d9083358358ccb27866dcb0597d253affa425^ fd4d9083358358ccb27866dcb0597d253affa425 -- src/llmq/quorums_chainlocks.cpp"},"role":"primary","upstream_path":null},{"class":"dash-only","dash_hunk":{"added_norm":[" // newer chainlock could be processed via another thread while we were not holding the lock, re-verify"," if (!bestChainLock.IsNull() && clsig.nHeight <= bestChainLock.nHeight) {"," // no need to process older/same CLSIGs"," return;"," }"],"added_raw":["        // newer chainlock could be processed via another thread while we were not holding the lock, re-verify","        if (!bestChainLock.IsNull() && clsig.nHeight <= bestChainLock.nHeight) {","            // no need to process older/same CLSIGs","            return;","        }"],"context_after":["        bestChainLockHash = hash;","        bestChainLock = clsig;",""],"context_before":["","    {","        LOCK(cs);"],"header":"@@ -145,6 +145,11 @@ void CChainLocksHandler::ProcessNewChainLock(const NodeId from, const llmq::CCha","removed_raw":[]},"dash_path":"src/llmq/quorums_chainlocks.cpp","id":"bd1:4400c596f0cb10cd","provenance":{"dash_command":"git diff-tree -r -M --no-color --unified=3 -p fd4d9083358358ccb27866dcb0597d253affa425^ fd4d9083358358ccb27866dcb0597d253affa425 -- src/llmq/quorums_chainlocks.cpp"},"role":"primary","upstream_path":null}],"files":[{"dash_path":null,"state":"ok","upstream_path":"src/chainlock/chainlock.cpp"},{"dash_path":"src/llmq/quorums_chainlocks.cpp","state":"ok","upstream_path":null}],"key":"dash#6924","state":"ok","upstream":{"merge_parent1":"3f5dd67d9849f7f2f82a09690c05dfdfbb59cdfb","merge_sha":"be4a71cb23d77cf46d24b1fd6c83f54fd345698b","resolution_command":"git log --first-parent --grep='^Merge dashpay/dash#6924\\b' --grep='^Merge #6924\\b' --grep='^Merge pull request #6924\\b' --grep='\\(#6924\\)$' --format=%H develop","resolution_method":"merge-log-grep","verified":true},"upstream_pr":6924,"upstream_title":"Merge #6924: fix: potential race condition in `ProcessNewChainLock`"}],"matcher":{"params_version":"bd-matcher/1","path_map":[],"path_map_version":"bd-pathmap/1","score_threshold":"3/10","token_map":[{"from":"dashd","to":"gobyted"},{"from":"Dash Core","to":"GoByte Core"}],"token_map_version":"bd-tokenmap/gobyte-1"},"run":{"generated_at":"2026-12-28T00:11:57Z","state":"ok"},"schema_version":"bd-manifest/1","source":{"base_branch":"develop","base_sha":"a47d0fedaad800ba25061cacee13b5de9c254850","base_sha_status":"verified","head_sha":"fd4d9083358358ccb27866dcb0597d253affa425","pr":145,"repo":"gobytecoin/gobyte"},"summary":{"counts":{"dash_only":2,"different":0,"identical":0,"unmapped":0,"upstream_only":2},"groups_ok":1,"groups_total":1,"groups_unmapped":0,"groups_upstream_unresolved":0}}</script>
-<script type="application/json" id="bd-status">{"overlay_present":false,"overlay_status":"none present"}</script>
+<script type="application/json" id="bd-status">{"overlay_present":false,"overlay_status":"none present","target_only_label":"GoByte-only"}</script>
 <script type="application/json" id="bd-annotations">null</script>
 <script>
 'use strict';
@@ -144,6 +144,9 @@ function upstreamPrLabel(){
   var shaGroup = M.groups.find(function(item){ return item.key.indexOf('dash:')===0; });
   return shaGroup ? 'dash#' : 'upstream#';
 }
+function classLabel(c){
+  return c==='dash-only' ? statusData.target_only_label : c;
+}
 
 var CLASSES = ['identical','different','upstream-only','dash-only','unmapped'];
 var COUNTKEY = {identical:'identical',different:'different','upstream-only':'upstream_only',
@@ -171,7 +174,7 @@ function renderSummary(){
   var s = document.getElementById('summary'); s.textContent='';
   CLASSES.forEach(function(c,i){
     var n = M.summary.counts[COUNTKEY[c]];
-    var b = el('button','chip '+c, (i+1)+' · '+n+' '+c);
+    var b = el('button','chip '+c, (i+1)+' · '+n+' '+classLabel(c));
     b.setAttribute('aria-pressed','false');
     b.setAttribute('type','button');
     b.addEventListener('click', function(){ toggleFilter(c,b); });
@@ -329,11 +332,11 @@ function renderGroupSummary(sec,key){
 // -- difference card (EVIDENCE path; overlay handled by renderOverlay) --
 function renderCard(d){
   var card = el('section','card '+d['class']); card.tabIndex=0; card.dataset.card='1';
-  card.setAttribute('aria-label', d['class']+' difference '+d.id);
+  card.setAttribute('aria-label', classLabel(d['class'])+' difference '+d.id);
   var head = el('div','card-head');
   var idc = el('code',null,d.id); idc.tabIndex=0; idc.title='click to copy difference id';
   copyOnClick(idc,d.id); head.appendChild(idc);
-  head.appendChild(el('span','cls',d['class']));
+  head.appendChild(el('span','cls',classLabel(d['class'])));
   if (d.score) head.appendChild(el('span',null,'score '+d.score));
   if (d['class']==='identical' && d.raw_equal===false)
     head.appendChild(el('span','badge-approx','≈ normalized match'));

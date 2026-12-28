@@ -66,6 +66,13 @@ class TestSiteIndex(unittest.TestCase):
         # Fully static: no executable script element in the index.
         self.assertNotIn("<script", html)
 
+    def test_only_count_label_uses_target_brand(self):
+        entry = scan_reports(self.root)[0]
+        entry["repo"] = "gobytecoin/gobyte"
+        html = render_index_html([entry])
+        self.assertIn("GoByte-only", html)
+        self.assertNotIn("dash-only", html)
+
     def test_index_immutable_layout_preserved(self):
         # Building the index must not disturb the per-head report tree.
         report = os.path.join(self.root, "pastapastapasta-dash", "pr-50",
