@@ -130,6 +130,25 @@ class TestResolver(unittest.TestCase):
         self.assertEqual(group.upstream_title, "translations")
         self.assertTrue(group.upstream_verified)
 
+    def test_dash_upstream_resolution_strips_squash_pr_suffix(self):
+        group = resolve_groups(
+            [C("777777777777", "backport: Dash #4463")],
+            "dashpay/dash", "develop",
+        )[0]
+
+        class Upstream:
+            def find_merge_commits(self, pr, branch, upstream_repo):
+                return ["a" * 40]
+
+            def parent(self, sha, n):
+                return "b" * 40
+
+            def commit_subject(self, sha):
+                return "Coinjoin cs adjustments (#4463)"
+
+        resolve_upstream(group, Upstream(), "develop")
+        self.assertEqual(group.upstream_title, "Coinjoin cs adjustments")
+
     def test_dash_sha_trailer_is_supported(self):
         sha = "a" * 40
         group = resolve_groups(

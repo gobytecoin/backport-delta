@@ -137,7 +137,8 @@ Input: `(dash_repo, pr_number)`.
    from GitHub metadata; metadata is used *only* for base branch name + PR number, never for patch
    content — GitHub's generated `.patch`/`.diff` endpoints are explicitly not used, see D7).
 2. `resolver`, for each commit `c` in `git rev-list --reverse base_sha..head_sha` (first-parent;
-   a PR branch is linear in the Dash squash convention; merge commits inside the range ⇒ error state E3):
+   a PR branch is linear in the Dash squash convention; merge commits inside the range ⇒ error state E3,
+   except a merge that only brings the target base branch into the PR head, which is excluded):
    - Parse trailers (`git interpret-trailers --parse`); accept `Backport-Of:`/`Backported-From:`
      (see D8) with value `bitcoin/bitcoin#NNNNN` or a full upstream commit SHA.
    - Fallback: subject regexes, in priority order:

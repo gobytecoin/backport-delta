@@ -197,8 +197,11 @@ def _resolution_command(pr: int, upstream_repo: str = "bitcoin/bitcoin",
                         branch: str = "master") -> str:
     if upstream_repo == "dashpay/dash":
         return (
-            "git log --merges --first-parent "
-            f"--grep='^Merge {upstream_repo}#{pr}\\b' --format=%H {branch}"
+            "git log --first-parent "
+            f"--grep='^Merge {upstream_repo}#{pr}\\b' "
+            f"--grep='^Merge #{pr}\\b' "
+            f"--grep='^Merge pull request #{pr}\\b' "
+            f"--grep='\\(#{pr}\\)$' --format=%H {branch}"
         )
     return (
         "git log --merges --first-parent "
@@ -370,6 +373,10 @@ def resolve_upstream(group: Group, upstream_repo, branch: str = "master") -> Non
 
 def _strip_merge_prefix(subject: str, pr: int,
                         upstream_repo: str = "bitcoin/bitcoin") -> str:
+    if upstream_repo == "dashpay/dash":
+        squash_suffix = f" (#{pr})"
+        if subject.endswith(squash_suffix):
+            return subject[:-len(squash_suffix)]
     prefixes = [f"Merge {upstream_repo}#{pr}: "]
     if upstream_repo == "bitcoin/bitcoin":
         prefixes.append(f"Merge #{pr}: ")

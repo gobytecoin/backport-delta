@@ -202,7 +202,15 @@ def _fetch_online(slug, pr, cache_dir, upstream_repo, upstream_branch):
     upstream.fetch(remote_url_for(upstream_repo),
                   f"+refs/heads/{upstream_branch}:refs/heads/{upstream_branch}")
 
-    base_sha = target.merge_base(base_branch, head_sha)
+    if info.get("merged_at"):
+        merge_sha = info.get("merge_commit_sha")
+        if not isinstance(merge_sha, str) or not _SHA40.match(merge_sha):
+            raise RuntimeError("merged PR metadata lacks a valid merge commit SHA")
+        base_ref = target.parent(merge_sha, 1)
+    else:
+        base_ref = base_branch
+
+    base_sha = target.merge_base(base_ref, head_sha)
     return target, upstream, head_sha, base_branch, base_sha
 
 
