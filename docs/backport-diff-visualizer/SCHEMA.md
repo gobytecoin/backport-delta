@@ -23,6 +23,10 @@
 Canonical serialization: `json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`.
 Same inputs ⇒ byte-identical file.
 
+`dash-only` is a legacy manifest/1 wire value. Renderers should label it using the target's
+name (for example, `GoByte-only` for `gobytecoin/gobyte`), without changing the stored class or
+`dash_only` count key.
+
 ```json
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",

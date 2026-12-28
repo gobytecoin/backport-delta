@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-y96OL36VPCQbTjMWp+W7+W2Qf2EOoa2xjYfEV12VJgo='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-QX11EfwiEk2cLdkBV/zyvjISidQBcltOe+C25sVFXrk='; img-src data:; base-uri 'none'; form-action 'none'">
 <title>backport-delta · gobytecoin/gobyte · PR #134</title>
 <style>
 :root{--bg:#fff;--fg:#1a1a1a;--muted:#666;--line:#ddd;--card:#fafafa;
@@ -96,7 +96,7 @@ details>summary{cursor:pointer}
 <footer id="footer"></footer>
 <div id="help" hidden role="dialog" aria-modal="true" aria-label="Keyboard help"></div>
 <script type="application/json" id="bd-manifest">{"generator":{"version":"ae4fd6284edc59ace8f98117cd69975273e8e8bd"},"groups":[{"commits":[{"role":"unmapped","sha":"1968d5fb502e56af2f513bc0000e720c5a57d990","subject":"backport: Dash #8200, #8441, bitcoin#15323"}],"key":"unmapped:1968d5fb502e","mapping_evidence":[{"outcome":"rejected: multiple upstream PRs referenced (8200, 8441)","source":"subject","value":"backport: Dash #8200, #8441, bitcoin#15323"}],"state":"unmapped"}],"matcher":{"params_version":"bd-matcher/1","path_map":[],"path_map_version":"bd-pathmap/1","score_threshold":"3/10","token_map":[{"from":"dashd","to":"gobyted"},{"from":"Dash Core","to":"GoByte Core"}],"token_map_version":"bd-tokenmap/gobyte-1"},"run":{"generated_at":"2026-12-28T00:11:59Z","state":"partial"},"schema_version":"bd-manifest/1","source":{"base_branch":"develop","base_sha":"b0c81104a6bffaf824ba7f066f83dd7d2415f241","base_sha_status":"verified","head_sha":"1968d5fb502e56af2f513bc0000e720c5a57d990","pr":134,"repo":"gobytecoin/gobyte"},"summary":{"counts":{"dash_only":0,"different":0,"identical":0,"unmapped":0,"upstream_only":0},"groups_ok":0,"groups_total":1,"groups_unmapped":1,"groups_upstream_unresolved":0}}</script>
-<script type="application/json" id="bd-status">{"overlay_present":false,"overlay_status":"none present"}</script>
+<script type="application/json" id="bd-status">{"overlay_present":false,"overlay_status":"none present","target_only_label":"GoByte-only"}</script>
 <script type="application/json" id="bd-annotations">null</script>
 <script>
 'use strict';
@@ -144,6 +144,9 @@ function upstreamPrLabel(){
   var shaGroup = M.groups.find(function(item){ return item.key.indexOf('dash:')===0; });
   return shaGroup ? 'dash#' : 'upstream#';
 }
+function classLabel(c){
+  return c==='dash-only' ? statusData.target_only_label : c;
+}
 
 var CLASSES = ['identical','different','upstream-only','dash-only','unmapped'];
 var COUNTKEY = {identical:'identical',different:'different','upstream-only':'upstream_only',
@@ -171,7 +174,7 @@ function renderSummary(){
   var s = document.getElementById('summary'); s.textContent='';
   CLASSES.forEach(function(c,i){
     var n = M.summary.counts[COUNTKEY[c]];
-    var b = el('button','chip '+c, (i+1)+' · '+n+' '+c);
+    var b = el('button','chip '+c, (i+1)+' · '+n+' '+classLabel(c));
     b.setAttribute('aria-pressed','false');
     b.setAttribute('type','button');
     b.addEventListener('click', function(){ toggleFilter(c,b); });
@@ -329,11 +332,11 @@ function renderGroupSummary(sec,key){
 // -- difference card (EVIDENCE path; overlay handled by renderOverlay) --
 function renderCard(d){
   var card = el('section','card '+d['class']); card.tabIndex=0; card.dataset.card='1';
-  card.setAttribute('aria-label', d['class']+' difference '+d.id);
+  card.setAttribute('aria-label', classLabel(d['class'])+' difference '+d.id);
   var head = el('div','card-head');
   var idc = el('code',null,d.id); idc.tabIndex=0; idc.title='click to copy difference id';
   copyOnClick(idc,d.id); head.appendChild(idc);
-  head.appendChild(el('span','cls',d['class']));
+  head.appendChild(el('span','cls',classLabel(d['class'])));
   if (d.score) head.appendChild(el('span',null,'score '+d.score));
   if (d['class']==='identical' && d.raw_equal===false)
     head.appendChild(el('span','badge-approx','≈ normalized match'));

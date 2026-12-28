@@ -29,7 +29,7 @@ import os
 from typing import List, Optional
 
 from . import __version__
-from .renderer import esc
+from .renderer import esc, target_name
 
 _COUNT_KEYS = ("identical", "different", "upstream_only", "dash_only", "unmapped")
 
@@ -188,17 +188,17 @@ def _counts_cell(entry: dict) -> str:
     if not entry["manifest_available"]:
         return '<span class="na">manifest unavailable</span>'
     labels = [
-        ("identical", "="),
-        ("different", "Δ"),
-        ("upstream_only", "U"),
-        ("dash_only", "D"),
-        ("unmapped", "?"),
+        ("identical", "=", "identical"),
+        ("different", "Δ", "different"),
+        ("upstream_only", "U", "upstream-only"),
+        ("dash_only", "D", target_name(entry["repo"]) + "-only"),
+        ("unmapped", "?", "unmapped"),
     ]
     parts = []
-    for key, glyph in labels:
+    for key, glyph, label in labels:
         val = entry["counts"].get(key)
         parts.append(f"<span>{esc(glyph)} {esc(0 if val is None else val)} "
-                     f"{esc(key.replace('_', '-'))}</span>")
+                     f"{esc(label)}</span>")
     return '<span class="counts">' + "".join(parts) + "</span>"
 
 

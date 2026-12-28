@@ -58,6 +58,17 @@ class TestRenderPR50(unittest.TestCase):
             self.assertIn(tag, self.html)
         self.assertIn('class="skip"', self.html)
 
+    def test_target_only_label_uses_target_brand(self):
+        status = json.loads(_island(self.html, "bd-status"))
+        self.assertEqual(status["target_only_label"], "Dash-only")
+
+        manifest = json.loads(json.dumps(self.manifest))
+        manifest["source"]["repo"] = "gobytecoin/gobyte"
+        html_text = render_html(manifest)
+        status = json.loads(_island(html_text, "bd-status"))
+        self.assertEqual(status["target_only_label"], "GoByte-only")
+        self.assertIn("statusData.target_only_label", _APP_JS)
+
 
 class TestXSS(unittest.TestCase):
     def _hostile_manifest(self):
